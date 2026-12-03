@@ -45,6 +45,9 @@ firmware e configurarlo.
 
 Al primo avvio compare l'occhio con **"Benvenuto in Iris"** e poi un **QR code**.
 
+> **Lingua.** In cima alla pagina di configurazione c'è **Italiano / English**: la scelta vale subito
+> per la pagina e per lo schermo. Si può cambiare quando vuoi da *Impostazioni → Lingua*.
+
 1. **QR 1 · Wi-Fi Iris**: inquadralo con la fotocamera del telefono e conferma: ti collega
    all'hotspot **Iris** (in alternativa collegati a mano con la password scritta sotto il QR).
 2. **QR 2 · Apri la pagina**: appena il telefono è collegato, lo schermo mostra da solo il
@@ -112,7 +115,7 @@ Si passa da una schermata all'altra **scorrendo col dito** a destra e a sinistra
 | **Stampa** | Compare da sola quando parte una stampa: nome file, percentuale, tempo rimasto, strato, temperature di ugello e piatto, blocco a strati del colore del filamento. |
 | **Filamento** | **Senza AMS**: la bobina vista dall'alto con i grammi al centro. **Con AMS**: le 4 bobine A1-A4, quella in uso ha il bordo bianco e la freccetta, i grammi sono rossi sotto i 200 g. Cambia da sola se l'AMS viene collegato o tolto. |
 | **Archivio** | Le bobine tolte con i grammi rimasti. Tocca una voce per eliminarla. |
-| **Impostazioni** | Stato di Wi-Fi, stampante, cloud e sensore, luminosità, *Aggiorna* e *Info* (versione, iris.local, rete Wi-Fi, IP e in fondo *Ripristino di fabbrica*). Tocca *Wi-Fi* per i dettagli e per *Configura* dal telefono. In basso l'indirizzo della pagina web e la versione: **iris.local · v1.0.0**. |
+| **Impostazioni** | Stato di Wi-Fi, stampante, cloud e sensore, luminosità, **Lingua** (Italiano / English, vale subito senza riavvio), *Aggiorna* e *Info* (versione, iris.local, rete Wi-Fi, IP e in fondo *Ripristino di fabbrica*). Tocca *Wi-Fi* per i dettagli e per *Configura* dal telefono. |
 
 **Bobina nuova.** Tipo e colore li legge dalla stampante: quelli che imposti nell'app o sulla
 stampante per la bobina esterna o per lo slot AMS. Quando cambiano, lo schermo chiede
@@ -152,8 +155,9 @@ nulla. Se il Wi-Fi salvato non risponde per 40 secondi, l'hotspot si apre da sol
 
 **Ripristino di fabbrica.** *Impostazioni → Info → Ripristino di fabbrica*: tienilo premuto
 3 secondi (l'anello si riempie), poi conferma con **Sì** a *"Vuoi davvero ripristinare Iris?"*.
-Se non tocchi niente per 10 secondi si annulla da solo. Cancella Wi-Fi, account e stampante;
-grammi e archivio restano.
+Se non tocchi niente per 10 secondi si annulla da solo. Cancella Wi-Fi, account e stampante
+e riporta la lingua alla scelta iniziale (italiano, finché non la scegli di nuovo nella pagina
+di configurazione); grammi e archivio restano.
 
 **A prova di blocco.**
 - *Ripristino di emergenza:* accendi lo schermo tenendo il dito appoggiato; dopo 5 secondi
@@ -229,21 +233,29 @@ Se il tag non è uguale a `FW_VERSION` l'Action si ferma, così non si pubblica 
 
 ## Prima installazione dal browser (web flasher)
 
-Per un amico: niente Arduino, niente driver da compilare, solo **Chrome o Edge sul computer**.
-La pagina `docs\index.html` usa **ESP Web Tools** e va pubblicata con GitHub Pages.
+**Pagina: https://menorc94.github.io/iris-firmware/** (italiano e inglese, si sceglie in alto).
+Niente Arduino né programmi da installare: serve solo **Chrome o Edge sul computer**.
 
-**Preparazione:** già fatta. Il workflow `.github\workflows\pages.yml` pubblica la pagina
-**https://menorc94.github.io/iris-firmware/** con `docs\index.html` e i file dell'**ultima
-release**, da solo dopo ogni release (o a mano da *Actions → Pages → Run workflow*).
-**L'amico:**
+1. Apri la pagina con Chrome o Edge.
+2. Collega la scheda con un **cavo USB-C dati**.
+3. Premi **Installa Iris**, scegli la porta (*USB Serial* / *CH343*) e conferma.
 
-1. apre https://menorc94.github.io/iris-firmware/ con Chrome o Edge sul computer;
-2. collega lo schermo con un cavo USB-C dati e preme **Installa**, sceglie la porta
-   (*USB Serial* / *CH343*) e accetta di cancellare il dispositivo;
-3. alla fine lo schermo mostra *"Benvenuto in Iris"* e si configura dal telefono.
+La pagina installa sempre l'**ultima release** pubblicata e, prima di installare,
+**cancella tutta la scheda** (anche Wi-Fi, account, grammi e archivio): così si sistemano
+anche le schede bloccate. Alla fine lo schermo mostra *"Benvenuto in Iris"* e si configura
+dal telefono; da lì in poi si aggiorna col pulsante *Aggiorna*.
 
-Da lì in poi si aggiorna col pulsante *Aggiorna*. Se la porta non compare, serve il driver
-CH343 di WCH (Windows di solito lo installa da solo).
+**Il computer non vede la scheda?** Tieni premuto **BOOT**, premi e rilascia **RESET**, poi
+lascia **BOOT**: la scheda entra in modalità di caricamento. Premi di nuovo *Installa Iris* e,
+alla fine, **RESET** una volta. Se ancora non va: altro cavo / altra presa USB, oppure il driver
+CH343 di WCH.
+
+**Come funziona:** docs\index.html usa **ESP Web Tools**; il workflow
+.github\workflows\pages.yml la pubblica su GitHub Pages insieme ai file dell'ultima release
+(manifest.json, iris.bin, bootloader, partizioni, boot_app0), da solo a ogni release
+pubblicata (o a mano da *Actions → Pages → Run workflow*). Nel manifest.json
+
+ew_install_prompt_erase è **false**: così ESP Web Tools cancella sempre tutto senza chiedere.
 
 ---
 ## Sensore AHT20 + BMP280 (facoltativo)
@@ -304,6 +316,8 @@ iris\            firmware (sketch Arduino)
   ota.cpp        aggiornamento dal pulsante Aggiorna (release GitHub)
   safety.cpp     watchdog, contatore avvii, ripristino di emergenza
   ui_*.cpp       schermate LVGL
+  i18n_strings.h TUTTE le scritte (schermo e pagine web) in italiano e inglese
+  i18n.cpp       lingua attuale, T(...), /i18n.js per le pagine web
   lcd_gc9a01.cpp driver dello schermo
   font_*.c       font con le lettere accentate (generati)
   certs.h        certificati dei server Bambu (generati)

@@ -2,7 +2,19 @@
 #include "certs.h"
 #include <HTTPClient.h>
 #include <NetworkClientSecure.h>
+#include "i18n.h"
 
+// Messaggi d'errore tradotti (finiscono sulla pagina del telefono)
+static String fmt_int(int id, int v) {
+  char b[160];
+  snprintf(b, sizeof(b), T(id), v);
+  return String(b);
+}
+static String fmt_str(int id, const String &s) {
+  char b[300];
+  snprintf(b, sizeof(b), T(id), s.c_str());
+  return String(b);
+}
 static String api_base(const String &region) {
   return region == "china" ? "https://api.bambulab.cn" : "https://api.bambulab.com";
 }
@@ -51,9 +63,9 @@ static String error_text(int code, const String &resp) {
   String low = resp;
   low.toLowerCase();
   if (code == 403 && (low.indexOf("cloudflare") >= 0 || low.indexOf("<html") >= 0))
-    return "Richiesta bloccata dal filtro anti-bot di Bambu (HTTP 403)";
-  if (code < 0) return "Errore di rete (" + String(code) + ")";
-  return "Errore HTTP " + String(code);
+    return T(S_C_CLOUDFLARE);
+  if (code < 0) return fmt_int(S_C_NETWORK_FMT, code);
+  return fmt_int(S_C_HTTP_FMT, code);
 }
 
 static LoginResult parse_login(int code, const String &resp, LoginState &st) {
@@ -63,7 +75,7 @@ static LoginResult parse_login(int code, const String &resp, LoginState &st) {
   }
   JsonDocument d;
   if (deserializeJson(d, resp)) {
-    st.error = "Risposta non valida";
+    st.error = T(S_C_BAD_RESPONSE);
     return LOGIN_ERROR;
   }
   String token = d["accessToken"] | "";
@@ -77,7 +89,7 @@ static LoginResult parse_login(int code, const String &resp, LoginState &st) {
     st.tfa_key = d["tfaKey"] | "";
     return LOGIN_NEED_TFA;
   }
-  st.error = "Login non riuscito (" + type + ")";
+  st.error = fmt_str(S_C_LOGIN_FMT, type);
   return LOGIN_ERROR;
 }
 
@@ -100,7 +112,7 @@ LoginResult bambu_login(const String &region, const String &email, const String 
     serializeJson(c, cb);
     int cc = request("POST", api_base(region) + "/v1/user-service/user/sendemail/code", cb, "", cr);
     if (cc != 200) {
-      st.error = "Invio codice email fallito: " + error_text(cc, cr);
+      st.error = fmt_str(S_C_SEND_CODE_FMT, error_text(cc, cr));
       return LOGIN_ERROR;
     }
   }
@@ -128,8 +140,7 @@ LoginResult bambu_login_tfa(const String &region, const String &code, LoginState
   // di errore la pagina di configurazione propone il token come alternativa.
   int c = request("POST", web_base(region) + "/api/sign-in/tfa", body, "", resp, &cookie);
   if (c != 200) {
-    st.error = "La verifica con app di autenticazione non è completabile da Iris (" + error_text(c, resp) +
-               "). Usa l'accesso con token qui sotto.";
+    st.error = fmt_str(S_C_TFA_FMT, error_text(c, resp));
     return LOGIN_ERROR;
   }
   int i = cookie.indexOf("token=");
@@ -147,7 +158,7 @@ LoginResult bambu_login_tfa(const String &region, const String &code, LoginState
       return LOGIN_OK;
     }
   }
-  st.error = "Token non ricevuto dopo il codice";
+  st.error = T(S_C_NO_TOKEN);
   return LOGIN_ERROR;
 }
 
@@ -160,13 +171,13 @@ bool bambu_get_uid(const String &region, const String &token, String &uid, Strin
   }
   JsonDocument d;
   if (deserializeJson(d, resp)) {
-    err = "Risposta non valida";
+    err = T(S_C_BAD_RESPONSE);
     return false;
   }
   if (d["uid"].is<const char *>()) uid = d["uid"].as<const char *>();
   else uid = String((unsigned long long)d["uid"].as<unsigned long long>());
   if (uid.length() == 0 || uid == "0") {
-    err = "uid non trovato";
+    err = T(S_C_NO_UID);
     return false;
   }
   return true;
@@ -187,7 +198,7 @@ bool bambu_list_printers(const String &region, const String &token, JsonDocument
   filter["devices"][0]["dev_model_name"] = true;
   JsonDocument d;
   if (deserializeJson(d, resp, DeserializationOption::Filter(filter))) {
-    err = "Risposta non valida";
+    err = T(S_C_BAD_RESPONSE);
     return false;
   }
   out.set(d["devices"]);

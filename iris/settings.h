@@ -10,6 +10,7 @@ struct Settings {
   uint32_t token_time = 0;    // epoch di emissione del token
   String serial, printer_name;
   uint8_t brightness = 255;
+  String lang;                // "it" / "en"; vuota = non ancora scelta (italiano)
 };
 
 Settings &settings();

@@ -60,7 +60,7 @@ static void layers_set(lv_obj_t *o, lv_color_t c, int top) {
 // ================================================================== schermata stampa
 static lv_obj_t *s_layers, *s_nozzle, *s_file_pill, *s_file, *s_pct, *s_layer_pill, *s_layer;
 static lv_obj_t *s_info_pill, *s_time_icon, *s_time, *s_noz_t, *s_bed_t;
-static bool s_anim = false;
+static bool s_anim = false;   // rimesso a false quando la schermata viene ricreata
 
 static void nozzle_x_cb(void *obj, int32_t v) { lv_obj_set_x((lv_obj_t *)obj, v); }
 
@@ -105,6 +105,7 @@ static lv_obj_t *group(lv_obj_t *p) {
 }
 
 void ui_print_create(lv_obj_t *tile) {
+  s_anim = false;   // schermata (ri)creata: l'ugello nuovo non ha ancora l'animazione
   s_layers = layers_create(tile);
   s_nozzle = nozzle_create(tile);
   lv_obj_add_flag(s_nozzle, LV_OBJ_FLAG_HIDDEN);
@@ -150,7 +151,7 @@ void ui_print_update(const Model &m) {
     set_anim(false);
     lv_obj_add_flag(s_file_pill, LV_OBJ_FLAG_HIDDEN);
     ui_outlined_set(s_pct, "");
-    lv_label_set_text(s_layer, m.have_printer_data ? "Nessuna stampa" : "In attesa della stampante");
+    lv_label_set_text(s_layer, T(m.have_printer_data ? S_NO_PRINT : S_WAIT_PRINTER));
     lv_obj_add_flag(lv_obj_get_parent(s_time), LV_OBJ_FLAG_HIDDEN);
     if (m.have_printer_data) lv_obj_remove_flag(s_info_pill, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(s_info_pill, LV_OBJ_FLAG_HIDDEN);
@@ -166,16 +167,16 @@ void ui_print_update(const Model &m) {
   set_anim(p.state == PS_RUNNING);
 
   lv_obj_remove_flag(s_file_pill, LV_OBJ_FLAG_HIDDEN);
-  lv_label_set_text(s_file, p.file[0] ? p.file : "Stampa");
+  lv_label_set_text(s_file, p.file[0] ? p.file : T(S_PRINT));
 
   char t[8];
   snprintf(t, sizeof(t), "%d%%", pct);
   ui_outlined_set(s_pct, t);
   ui_outlined_color(s_pct, ui_stroke_for(rgb));
 
-  if (p.state == PS_PREPARE) lv_label_set_text(s_layer, "Preparazione…");
-  else if (p.state == PS_PAUSE) lv_label_set_text_fmt(s_layer, "in pausa · %d/%d", p.layer, p.total_layers);
-  else lv_label_set_text_fmt(s_layer, "strato %d/%d", p.layer, p.total_layers);
+  if (p.state == PS_PREPARE) lv_label_set_text(s_layer, T(S_PREPARING));
+  else if (p.state == PS_PAUSE) lv_label_set_text_fmt(s_layer, T(S_PAUSED_FMT), p.layer, p.total_layers);
+  else lv_label_set_text_fmt(s_layer, T(S_LAYER_FMT), p.layer, p.total_layers);
 
   lv_obj_remove_flag(s_info_pill, LV_OBJ_FLAG_HIDDEN);
   lv_obj_remove_flag(lv_obj_get_parent(s_time), LV_OBJ_FLAG_HIDDEN);
@@ -205,7 +206,7 @@ static void end_tick_cb(lv_timer_t *) {
     end_close();
     return;
   }
-  lv_label_set_text_fmt(s_end_count, "orologio tra %d s", s_end_left);
+  lv_label_set_text_fmt(s_end_count, T(S_CLOCK_IN_FMT), s_end_left);
 }
 
 static void end_click_cb(lv_event_t *) { end_close(); }
@@ -259,20 +260,21 @@ void ui_print_end_show(bool ok, uint32_t rgb, float grams, int layers) {
   lv_obj_center(ic);
 
   lv_obj_t *title = ui_outlined(s_end, &font_b30, &font_b30o, COL_TEXT, ui_stroke_for(rgb),
-                                ok ? "Completata!" : "Interrotta");
+                                T(ok ? S_FINISHED : S_STOPPED));
   lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 113);
 
   char g[16], info[40];
   if (grams > 0) {
     ui_format_grams(g, sizeof(g), grams);
-    snprintf(info, sizeof(info), "%s · %d strati", g, layers);
+    snprintf(info, sizeof(info), T(S_GRAMS_LAYERS_FMT), g, layers);
   } else {
-    snprintf(info, sizeof(info), "%d strati", layers);
+    snprintf(info, sizeof(info), T(S_LAYERS_FMT), layers);
   }
   lv_obj_t *p1 = ui_pill(s_end, 155, 23, lv_color_black(), LV_OPA_40, 12);
   ui_pill_text(p1, &font_r14, COL_TEXT, info, 140);
   lv_obj_t *p2 = ui_pill(s_end, 183, 25, lv_color_black(), LV_OPA_30, 14);
-  s_end_count = ui_pill_text(p2, &font_r14, COL_TEXT, "orologio tra 60 s", 120);
+  s_end_count = ui_pill_text(p2, &font_r14, COL_TEXT, "", 120);
+  lv_label_set_text_fmt(s_end_count, T(S_CLOCK_IN_FMT), 60);
 
   s_end_left = 60;
   s_end_timer = lv_timer_create(end_tick_cb, 1000, nullptr);

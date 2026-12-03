@@ -2,6 +2,7 @@
 #include "bambu_cloud.h"
 #include "bambu_mqtt.h"
 #include "config.h"
+#include "i18n.h"
 #include "model.h"
 #include "portal.h"
 #include "safety.h"
@@ -64,7 +65,7 @@ static bool relogin(String &err) {
   Settings &s = settings();
   if (!s.email.length() || !s.password.length()) {
     // Configurato con token incollato: non si può rinnovare in automatico
-    err = s.serial.length() ? "Token scaduto: incollane uno nuovo dal telefono" : "Accesso Bambu mancante";
+    err = T(s.serial.length() ? S_NET_TOKEN_EXPIRED : S_NET_NO_LOGIN);
     return false;
   }
   LoginState st;
@@ -75,7 +76,7 @@ static bool relogin(String &err) {
     settings_save_token(st.token, uid);
     return true;
   }
-  if (r == LOGIN_NEED_EMAIL_CODE || r == LOGIN_NEED_TFA) err = "Accesso scaduto: riconfigura dal telefono";
+  if (r == LOGIN_NEED_EMAIL_CODE || r == LOGIN_NEED_TFA) err = T(S_NET_LOGIN_EXPIRED);
   else err = st.error;
   return false;
 }
@@ -105,12 +106,12 @@ static void net_task(void *) {
   bool ntp_started = false, was_connected = false;
 
   if (!settings_has_wifi()) {
-    set_net(NET_PORTAL, "Da configurare");
+    set_net(NET_PORTAL, T(S_NET_TO_SETUP));
     open_portal(false);
   } else {
     WiFi.mode(WIFI_STA);
     WiFi.begin(s.wifi_ssid.c_str(), s.wifi_pass.c_str());
-    set_net(NET_WIFI_CONNECTING, "Connessione Wi-Fi...");
+    set_net(NET_WIFI_CONNECTING, T(S_NET_WIFI));
   }
 
   for (;;) {
@@ -164,7 +165,7 @@ static void net_task(void *) {
       if (bambu_mqtt_connected()) bambu_mqtt_disconnect();
       if (settings_has_wifi()) {
         if (!portal_active()) {
-          set_net(NET_WIFI_CONNECTING, "Connessione Wi-Fi...");
+          set_net(NET_WIFI_CONNECTING, T(S_NET_WIFI));
           if (millis() - wifi_lost_since > CFG_WIFI_TIMEOUT_S * 1000UL) open_portal(true);
         } else if (s_portal_auto && portal_idle() && WiFi.softAPgetStationNum() == 0 &&
                    millis() - last_sta_retry > 60000) {
@@ -192,7 +193,7 @@ static void net_task(void *) {
       close_portal();
 
     if (!settings_has_printer()) {
-      set_net(NET_PORTAL, "Account Bambu da configurare");
+      set_net(NET_PORTAL, T(S_NET_ACCOUNT_SETUP));
       if (!portal_active()) open_portal(false);
       delay(20);
       continue;
@@ -206,7 +207,7 @@ static void net_task(void *) {
     bool token_old = s_time_synced && s.token_time > 1700000000UL && now > (time_t)s.token_time &&
                      (uint32_t)(now - s.token_time) > 80UL * 24 * 3600;
     if ((!s.token.length() || !s.uid.length() || token_old) && millis() >= next_login_try) {
-      set_net(NET_LOGIN, "Accesso al cloud Bambu...");
+      set_net(NET_LOGIN, T(S_NET_CLOUD_LOGIN));
       String err;
       if (!relogin(err)) {
         next_login_try = millis() + 5 * 60000UL;
@@ -224,24 +225,24 @@ static void net_task(void *) {
 
     if (!bambu_mqtt_connected()) {
       if (millis() >= next_mqtt_try) {
-        set_net(NET_MQTT_CONNECTING, "Connessione alla stampante...");
+        set_net(NET_MQTT_CONNECTING, T(S_NET_PRINTER));
         MqttResult r = bambu_mqtt_connect(s.region, s.uid, s.token, s.serial);
         if (r == MQTT_OK) {
           mqtt_backoff = 5000;
-          set_net(NET_ONLINE, "Collegato");
+          set_net(NET_ONLINE, T(S_CONNECTED));
         } else {
           if (r == MQTT_AUTH_FAILED) {
             settings_clear_token();   // al prossimo giro rifà il login
             next_login_try = 0;
           }
-          set_net(NET_ERROR, r == MQTT_AUTH_FAILED ? "Accesso MQTT rifiutato" : "Cloud non raggiungibile");
+          set_net(NET_ERROR, T(r == MQTT_AUTH_FAILED ? S_NET_MQTT_DENIED : S_NET_CLOUD_DOWN));
           next_mqtt_try = millis() + mqtt_backoff;
           mqtt_backoff = min<uint32_t>(mqtt_backoff * 2, 120000);
         }
       }
     } else {
       bambu_mqtt_loop();
-      set_net(NET_ONLINE, "Collegato");
+      set_net(NET_ONLINE, T(S_CONNECTED));
     }
 
     // Peso stimato della stampa in corso (dalla cronologia cloud)

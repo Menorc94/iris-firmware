@@ -42,7 +42,7 @@ static void create_spool_view(lv_obj_t *tile) {
 
   s_hub_grams = ui_label(s_spool_view, &font_n32, COL_TEXT, "--");
   lv_obj_align(s_hub_grams, LV_ALIGN_CENTER, 0, -7);
-  s_hub_unit = ui_label(s_spool_view, &font_r14, COL_DIM, "grammi");
+  s_hub_unit = ui_label(s_spool_view, &font_r14, COL_DIM, T(S_GRAMS));
   lv_obj_align(s_hub_unit, LV_ALIGN_CENTER, 0, 17);
 
   s_pill = ui_pill(s_spool_view, 182, 26, lv_color_black(), LV_OPA_60, 12);
@@ -56,7 +56,7 @@ static void update_spool_view(const Model &m) {
     ui_spool_draw_set(s_spool, 0, HUB_R, FIL_MIN_R, FIL_MIN_R, false, true);
     lv_label_set_text(s_hub_grams, "--");
     lv_obj_set_style_text_color(s_hub_grams, COL_TEXT, 0);
-    lv_label_set_text(s_pill_text, m.have_printer_data ? "nessuna bobina" : "in attesa");
+    lv_label_set_text(s_pill_text, T(m.have_printer_data ? S_NO_SPOOL : S_WAITING));
     lv_obj_set_style_text_color(s_pill_text, COL_DIM, 0);
     lv_obj_add_flag(s_pill_dot, LV_OBJ_FLAG_HIDDEN);
     return;

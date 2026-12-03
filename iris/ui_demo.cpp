@@ -5,6 +5,8 @@
 //   sim           -> stampa simulata sul modello vero (prova del ritorno all'orologio)
 //   tile?         -> numero della schermata attiva (0 = orologio)
 //   setg S G      -> imposta i grammi dello slot S (4 = esterna)
+//   lang it|en    -> cambia lingua (come il pulsante Lingua; viene salvata)
+//   demo lang     -> pagina di scelta della lingua
 #include "ui_internal.h"
 #include "display.h"
 #include "archive.h"
@@ -36,7 +38,7 @@ static void base() {
   strlcpy(s_demo.ip, "192.168.1.4", sizeof(s_demo.ip));
   strlcpy(s_demo.wifi_ssid, "CasaWiFi", sizeof(s_demo.wifi_ssid));
   strlcpy(s_demo.printer_name, "A1", sizeof(s_demo.printer_name));
-  strlcpy(s_demo.net_msg, "Collegato", sizeof(s_demo.net_msg));
+  strlcpy(s_demo.net_msg, T(S_CONNECTED), sizeof(s_demo.net_msg));
   set_slot(SLOT_EXT, "PLA", 0xE24B4A, 399, 1000);
 }
 
@@ -113,6 +115,11 @@ static void command(const char *c) {
     Serial.printf("[demo] slot %d = %.2f g\n", gs, gg);
     return;
   }
+  Lang lg;
+  if (!strncmp(c, "lang ", 5) && i18n_parse(c + 5, lg)) {
+    i18n_change(lg);
+    return;
+  }
   if (strncmp(c, "demo ", 5)) return;
   const char *d = c + 5;
   dlg_dismiss();          // via la finestra o la fine stampa della demo precedente
@@ -143,18 +150,29 @@ static void command(const char *c) {
     static const ArchEntry e[] = {{"PLA", 0x3A8EE6, 650, 1000}, {"PETG", 0xF2F2F2, 310, 1000}, {"PLA", 0xE24B4A, 399, 1000}};
     ui_archive_show(e, 3);
     tile = 3;
-  } else if (!strcmp(d, "confirm")) dlg_spool_confirm("È questa?", 0xE24B4A, "PLA rosso · 399 g", "Sì", "Nuova", nullptr, nullptr);
-  else if (!strcmp(d, "new")) dlg_grams("Bobina nuova?", 0xA4AAAC, "PETG", 1000, 1000, "Sì", nullptr, nullptr);
+  } else if (!strcmp(d, "confirm")) {
+    static char txt[40];
+    snprintf(txt, sizeof(txt), "PLA %s · 399 g", color_name(0xE24B4A));
+    dlg_spool_confirm(T(S_IS_THIS_Q), 0xE24B4A, txt, T(S_YES), T(S_NEW), nullptr, nullptr);
+  }
+  else if (!strcmp(d, "new")) dlg_grams(T(S_NEW_SPOOL_Q), 0xA4AAAC, "PETG", 1000, 1000, T(S_YES), nullptr, nullptr);
   else if (!strcmp(d, "list")) {
-    static const char *n[] = {"PLA rosso", "PLA rosa", "PETG-HF bianco"}, *r[] = {"399 g", "650 g", "1,2 kg"};
+    static char n0[32], n1[32], n2[32];
+    snprintf(n0, sizeof(n0), "PLA %s", color_name(0xE24B4A));
+    snprintf(n1, sizeof(n1), "PLA %s", color_name(0xF55A74));
+    snprintf(n2, sizeof(n2), "PETG-HF %s", color_name(0xFFFFFF));
+    static const char *n[] = {n0, n1, n2}, *r[] = {"399 g", "650 g", "1,2 kg"};
     static const uint32_t col[] = {0xE24B4A, 0xF09595, 0xEEEEEE};
-    dlg_list("Quale bobina è?", n, r, col, 3, nullptr, nullptr);
+    dlg_list(T(S_WHICH_SPOOL_Q), n, r, col, 3, nullptr, nullptr);
   } else if (!strcmp(d, "info")) {
     tile = 4;
     ui_settings_show_info();
   } else if (!strcmp(d, "ask")) {
     tile = 4;
     ui_settings_show_ask();
+  } else if (!strcmp(d, "lang")) {
+    tile = 4;
+    ui_settings_show_lang();
   } else if (!strcmp(d, "settings")) tile = 4;
   s_demo.rev = ++s_demo_rev;
   ui_show_tile(tile);

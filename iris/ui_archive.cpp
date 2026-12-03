@@ -16,7 +16,7 @@ static void item_cb(lv_event_t *e) {
   char g[16], txt[96];
   ui_format_grams(g, sizeof(g), s_pending.grams);
   snprintf(txt, sizeof(txt), "%s %s · %s", s_pending.type, color_name(s_pending.color), g);
-  dlg_confirm("Eliminare dall'archivio?", txt, "Elimina", "No", delete_cb, nullptr, true);
+  dlg_confirm(T(S_ARCH_DELETE_Q), txt, T(S_DELETE), T(S_NO), delete_cb, nullptr, true);
 }
 
 static void clear_cb(int r, void *) {
@@ -26,7 +26,7 @@ static void clear_cb(int r, void *) {
 // Tenendo premuto il titolo si svuota tutto l'archivio
 static void clear_click_cb(lv_event_t *) {
   if (archive_count() == 0) return;
-  dlg_confirm("Svuotare l'archivio?", "Tutte le bobine salvate verranno eliminate.", "Svuota", "No", clear_cb,
+  dlg_confirm(T(S_ARCH_CLEAR_Q), T(S_ARCH_CLEAR_TXT), T(S_EMPTY_BTN), T(S_NO), clear_cb,
               nullptr, true);
 }
 
@@ -63,7 +63,7 @@ lv_obj_t *ui_archive_row(lv_obj_t *parent, uint32_t rgb, bool has_color, const c
 }
 
 void ui_archive_create(lv_obj_t *tile) {
-  lv_obj_t *title = ui_label(tile, &font_b18, COL_TEXT, "Archivio");
+  lv_obj_t *title = ui_label(tile, &font_b18, COL_TEXT, T(S_ARCHIVE));
   lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 21);
   lv_obj_add_flag(title, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(title, clear_click_cb, LV_EVENT_LONG_PRESSED, nullptr);
@@ -78,10 +78,10 @@ void ui_archive_create(lv_obj_t *tile) {
   lv_obj_set_scroll_dir(s_list, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(s_list, LV_SCROLLBAR_MODE_OFF);
 
-  s_empty = ui_label(tile, &font_b15, COL_SOFT, "Archivio vuoto");
+  s_empty = ui_label(tile, &font_b15, COL_SOFT, T(S_ARCHIVE_EMPTY));
   lv_obj_align(s_empty, LV_ALIGN_CENTER, 0, -10);
 
-  s_footer = ui_label(tile, &font_r14, COL_DIM, "qui le bobine tolte");
+  s_footer = ui_label(tile, &font_r14, COL_DIM, T(S_ARCHIVE_FOOTER));
   lv_obj_set_width(s_footer, 150);
   lv_obj_set_style_text_align(s_footer, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_long_mode(s_footer, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);

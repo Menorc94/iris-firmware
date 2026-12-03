@@ -133,8 +133,9 @@ int ui_display_slot(const Model &m) {
 }
 
 const char *ui_slot_name(int s) {
-  static const char *n[] = {"A1", "A2", "A3", "A4", "Esterna"};
-  return (s >= 0 && s < SLOT_COUNT) ? n[s] : "?";
+  static const char *n[] = {"A1", "A2", "A3", "A4"};
+  if (s == SLOT_EXT) return T(S_EXTERNAL);
+  return (s >= 0 && s < 4) ? n[s] : "?";
 }
 
 void ui_format_grams(char *buf, size_t n, float g) {
@@ -361,13 +362,8 @@ bool ui_clock_visible() {
 }
 int ui_active_tile() { return lv_obj_get_index(lv_tileview_get_tile_active(s_tv)); }
 
-void ui_init(bool first_boot) {
-  lv_obj_t *scr = lv_screen_active();
-  lv_obj_set_style_bg_color(scr, COL_BG, 0);
-  lv_obj_set_style_text_font(scr, &font_r14, 0);
-  lv_obj_set_style_text_color(scr, COL_TEXT, 0);
-
-  s_tv = lv_tileview_create(scr);
+static void build_tiles(int start_tile) {
+  s_tv = lv_tileview_create(lv_screen_active());
   lv_obj_set_style_bg_color(s_tv, COL_BG, 0);
   lv_obj_set_scrollbar_mode(s_tv, LV_SCROLLBAR_MODE_OFF);
   lv_obj_t *tiles[TILE_N];
@@ -382,8 +378,32 @@ void ui_init(bool first_boot) {
   ui_filament_create(tiles[TILE_FILAMENT]);
   ui_archive_create(tiles[TILE_ARCHIVE]);
   ui_settings_create(tiles[TILE_SETTINGS]);
-  lv_tileview_set_tile_by_index(s_tv, TILE_CLOCK, 0, LV_ANIM_OFF);   // si parte sempre dall'orologio
+  lv_tileview_set_tile_by_index(s_tv, start_tile, 0, LV_ANIM_OFF);
+}
+
+void ui_init(bool first_boot) {
+  lv_obj_t *scr = lv_screen_active();
+  lv_obj_set_style_bg_color(scr, COL_BG, 0);
+  lv_obj_set_style_text_font(scr, &font_r14, 0);
+  lv_obj_set_style_text_color(scr, COL_TEXT, 0);
+  build_tiles(TILE_CLOCK);   // si parte sempre dall'orologio
   if (first_boot) ui_splash_show();
+}
+
+// Cambio lingua senza riavvio: chiude finestre e pagine aperte, ricrea le schermate con le
+// scritte nuove e torna sulla stessa schermata. I dati (grammi, archivio) non vengono toccati.
+void ui_rebuild() {
+  int tile = s_tv ? ui_active_tile() : TILE_CLOCK;
+  dlg_dismiss();
+  ui_settings_close_pages();
+  ui_print_end_close();
+  if (s_tv) lv_obj_delete(s_tv);
+  s_tv = nullptr;
+  build_tiles(tile);
+  ui_setup_relang();
+  s_rev--;   // al prossimo giro ui_loop riempie tutto con i dati attuali
+  s_arch_rev--;
+  Serial.printf("[ui] schermate ridisegnate in %s\n", i18n_code());
 }
 
 static Model s_snap;
@@ -420,6 +440,7 @@ void ui_loop() {
       }
       case EV_PORTAL_OFF: ui_setup_hide(); break;
       case EV_CONFIG_SAVED: ui_setup_saved(); break;
+      case EV_LANG_CHANGED: ui_rebuild(); break;
     }
   }
   spool_flow_poll();

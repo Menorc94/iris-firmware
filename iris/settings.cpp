@@ -39,6 +39,7 @@ static void to_json(const Settings &s, JsonDocument &d) {
   d["serial"] = s.serial;
   d["pname"] = s.printer_name;
   d["bright"] = s.brightness;
+  d["lang"] = s.lang;
 }
 
 static void from_json(Settings &s, JsonDocument &d) {
@@ -53,6 +54,7 @@ static void from_json(Settings &s, JsonDocument &d) {
   s.serial = d["serial"] | "";
   s.printer_name = d["pname"] | "";
   s.brightness = d["bright"] | CFG_DEFAULT_BRIGHTNESS;
+  s.lang = d["lang"] | "";
 }
 
 // Legge una copia: true se intera e con CRC giusto
@@ -91,6 +93,7 @@ static bool valid(const Settings &s) {
   if (!printable(s.wifi_ssid, 32) || s.wifi_pass.length() > 64) return false;
   if (s.wifi_pass.length() > 0 && s.wifi_pass.length() < 8) return false;   // WPA: almeno 8
   if (s.region != "global" && s.region != "china") return false;
+  if (s.lang.length() && s.lang != "it" && s.lang != "en") return false;
   if (!printable(s.email, 128) || s.password.length() > 128 || !printable(s.token, 4000)) return false;
   if (!printable(s.uid, 32) || !printable(s.printer_name, 64) || s.serial.length() > 24) return false;
   for (size_t i = 0; i < s.serial.length(); i++)

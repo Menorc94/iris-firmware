@@ -123,8 +123,8 @@ static void show_value() {
   ui_format_grams(g, sizeof(g), s_value);
   lv_label_set_text(s_value_lbl, g);
   ui_format_grams(g, sizeof(g), s_cap);
-  if (s_type[0]) lv_label_set_text_fmt(s_cap_lbl, "%s · bobina da %s", s_type, g);
-  else lv_label_set_text_fmt(s_cap_lbl, "bobina da %s", g);
+  if (s_type[0]) lv_label_set_text_fmt(s_cap_lbl, T(S_TYPE_SPOOL_OF_FMT), s_type, g);
+  else lv_label_set_text_fmt(s_cap_lbl, T(S_SPOOL_OF_FMT), g);
   float r = s_cap > 0 ? constrain((float)s_value / s_cap, 0.0f, 1.0f) : 0;
   ui_spool_draw_set(s_icon, s_icon_color, 9, 10, 10 + (int)lroundf(11 * r), false, false);
 }
@@ -200,7 +200,7 @@ void dlg_grams(const char *title, uint32_t color, const char *type, int value, i
   round_btn(d, ICON_PLUS, 166, 10);
 
   lv_obj_add_event_cb(btn_main(d, ok, COL_GREEN, 50, 64), ok_cb, LV_EVENT_CLICKED, nullptr);
-  lv_obj_add_event_cb(btn_alt(d, "Annulla", 124, 66), result_btn_cb, LV_EVENT_CLICKED, (void *)-1);
+  lv_obj_add_event_cb(btn_alt(d, T(S_CANCEL), 124, 66), result_btn_cb, LV_EVENT_CLICKED, (void *)-1);
 }
 // ================================================================== elenco
 static void list_item_cb(lv_event_t *e) { dlg_close((int)(intptr_t)lv_event_get_user_data(e)); }
@@ -225,7 +225,7 @@ void dlg_list(const char *title, const char *const *names, const char *const *ri
     lv_obj_t *r = ui_archive_row(list, has ? colors[i] : 0, has, names[i], rights ? rights[i] : nullptr);
     lv_obj_add_event_cb(r, list_item_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
   }
-  lv_obj_t *b = btn_alt(d, "Annulla", 82, 76);
+  lv_obj_t *b = btn_alt(d, T(S_CANCEL), 82, 76);
   lv_obj_add_event_cb(b, result_btn_cb, LV_EVENT_CLICKED, (void *)-1);
 }
 
@@ -258,7 +258,7 @@ static void weight_cb(int v, void *) {
 }
 
 static void ask_new_weight() {
-  dlg_grams("Bobina nuova?", s_cur.color, s_cur.type, CFG_DEFAULT_SPOOL_G, CFG_DEFAULT_SPOOL_G, "Sì", weight_cb,
+  dlg_grams(T(S_NEW_SPOOL_Q), s_cur.color, s_cur.type, CFG_DEFAULT_SPOOL_G, CFG_DEFAULT_SPOOL_G, T(S_YES), weight_cb,
             nullptr);
 }
 
@@ -303,7 +303,7 @@ static void start(int slot) {
     match_name(m, sizeof(m), s_matches[0]);
     ui_format_grams(g, sizeof(g), s_matches[0].grams);
     snprintf(txt, sizeof(txt), "%s · %s", m, g);
-    dlg_spool_confirm("È questa?", s_matches[0].color, txt, "Sì", "Nuova", match_cb, nullptr);
+    dlg_spool_confirm(T(S_IS_THIS_Q), s_matches[0].color, txt, T(S_YES), T(S_NEW), match_cb, nullptr);
   } else if (s_nmatch > 1) {
     static char names[7][40], rights[7][16];
     static const char *pn[7], *pr[7];
@@ -315,12 +315,12 @@ static void start(int slot) {
       pr[i] = rights[i];
       cols[i] = s_matches[i].color;
     }
-    strlcpy(names[s_nmatch], "Bobina nuova", sizeof(names[0]));
+    strlcpy(names[s_nmatch], T(S_NEW_SPOOL), sizeof(names[0]));
     rights[s_nmatch][0] = 0;
     pn[s_nmatch] = names[s_nmatch];
     pr[s_nmatch] = nullptr;
     cols[s_nmatch] = DLG_NO_COLOR;
-    dlg_list("Quale bobina è?", pn, pr, cols, s_nmatch + 1, list_cb, nullptr);
+    dlg_list(T(S_WHICH_SPOOL_Q), pn, pr, cols, s_nmatch + 1, list_cb, nullptr);
   } else {
     ask_new_weight();
   }
@@ -349,5 +349,5 @@ void spool_flow_correct(int slot) {
   if (!s.present) return;
   s_corr_slot = slot;
   int cap = s.known && s.initial > 0 ? (int)lroundf(s.initial) : CFG_DEFAULT_SPOOL_G;
-  dlg_grams("Correggi", s.color, s.type, s.known ? (int)lroundf(s.grams) : cap, cap, "OK", correct_cb, nullptr);
+  dlg_grams(T(S_CORRECT), s.color, s.type, s.known ? (int)lroundf(s.grams) : cap, cap, T(S_OK), correct_cb, nullptr);
 }

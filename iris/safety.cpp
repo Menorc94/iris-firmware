@@ -1,6 +1,7 @@
 #include "safety.h"
 #include "display.h"
 #include "settings.h"
+#include "i18n.h"
 #include <Preferences.h>
 #include <esp_task_wdt.h>
 #include <lvgl.h>
@@ -69,7 +70,7 @@ void safety_emergency_check() {
   while (display_touch_pressed()) {
     uint32_t el = millis() - t0;
     if (el >= EMERGENCY_HOLD_MS) {
-      lv_label_set_text(l, "Ripristino…");
+      lv_label_set_text(l, T(S_RESETTING));
       lv_obj_center(l);
       ui_wait(300);
       Serial.println("[sicurezza] ripristino di emergenza: configurazione cancellata");
@@ -80,7 +81,7 @@ void safety_emergency_check() {
     int left = (EMERGENCY_HOLD_MS - el + 999) / 1000;
     if (left != last) {
       last = left;
-      lv_label_set_text_fmt(l, "Tieni premuto\nper il ripristino\n\n%d", left);
+      lv_label_set_text_fmt(l, T(S_HOLD_TO_RESET_FMT), left);
       lv_obj_center(l);
     }
     ui_wait(50);

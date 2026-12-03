@@ -3,6 +3,7 @@
 #include <lvgl.h>
 #include "model.h"
 #include "config.h"
+#include "i18n.h"   // T(S_...): tutte le scritte stanno in i18n_strings.h
 
 // Font Nunito (tools/genfonts_all.ps1). r = regular, b = extra-bold, n = solo cifre.
 // I font "o" sono il contorno: stessa posizione del testo, da mettere sotto.
@@ -105,6 +106,9 @@ int ui_active_tile();
 void ui_settings_show_info();
 void ui_settings_show_ask();
 void ui_settings_close_pages();
+void ui_settings_show_lang();
+void ui_setup_relang();                // pagina dei QR ridisegnata nella nuova lingua
+void ui_rebuild();                     // ridisegna tutte le schermate (cambio lingua)
 
 // Finestre di dialogo
 typedef void (*dlg_cb_t)(int result, void *user);

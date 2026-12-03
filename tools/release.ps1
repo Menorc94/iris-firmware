@@ -29,9 +29,10 @@ Copy-Item "build\iris.ino.bootloader.bin" "$out\iris-bootloader.bin" -Force
 Copy-Item "build\iris.ino.partitions.bin" "$out\iris-partitions.bin" -Force
 Copy-Item "$($core.FullName)\tools\partitions\boot_app0.bin" "$out\iris-boot_app0.bin" -Force
 
-# Manifest per ESP Web Tools (ESP32-S3: bootloader a 0x0)
+# Manifest per ESP Web Tools (ESP32-S3: bootloader a 0x0).
+# new_install_prompt_erase = false: ESP Web Tools cancella tutta la scheda prima di installare (sblocca anche le schede bloccate)
 $manifest = [ordered]@{
-  name = "Iris"; version = $ver; new_install_prompt_erase = $true
+  name = "Iris"; version = $ver; new_install_prompt_erase = $false   # false = cancella SEMPRE tutto prima di installare
   builds = @([ordered]@{ chipFamily = "ESP32-S3"; parts = @(
         @{ path = "iris-bootloader.bin"; offset = 0 },
         @{ path = "iris-partitions.bin"; offset = 32768 },

@@ -1,4 +1,4 @@
-// Animazione di benvenuto (primo avvio): un occhio che si apre + "Benvenuto in Iris".
+// Animazione di benvenuto (primo avvio): un occhio che si apre + T(S_WELCOME).
 // Sta su lv_layer_sys(), sopra a tutto (anche al QR del portale), e poi svanisce.
 #include "ui_internal.h"
 
@@ -86,7 +86,7 @@ void ui_splash_show() {
   lv_obj_set_style_bg_color(glint, lv_color_white(), 0);
   lv_obj_align(glint, LV_ALIGN_CENTER, -13, -13);
 
-  s_text = ui_label(s_splash, &font_b18, COL_TEXT, "Benvenuto in Iris");
+  s_text = ui_label(s_splash, &font_b18, COL_TEXT, T(S_WELCOME));
   lv_obj_align(s_text, LV_ALIGN_CENTER, 0, 54);
   lv_obj_set_style_opa(s_text, LV_OPA_TRANSP, 0);
 

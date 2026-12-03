@@ -6,8 +6,7 @@
 static lv_obj_t *s_sec_arc, *s_spool_arc;
 static lv_obj_t *s_date, *s_time, *s_temp, *s_hum, *s_spool_pill, *s_spool_dot, *s_spool;
 
-static const char *GIORNI[] = {"dom", "lun", "mar", "mer", "gio", "ven", "sab"};
-static const char *MESI[] = {"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"};
+static int s_last_min = -1;   // -1: ridisegna ora e data (anche dopo il cambio lingua)
 
 static lv_obj_t *ring(lv_obj_t *parent, int size, int width, lv_color_t track) {
   lv_obj_t *a = lv_arc_create(parent);
@@ -33,11 +32,11 @@ static void tick_cb(lv_timer_t *) {
   localtime_r(&tv.tv_sec, &t);
   lv_arc_set_value(s_sec_arc, t.tm_sec * 10 + tv.tv_usec / 100000);   // 0..599
 
-  static int last_min = -1;
-  if (t.tm_min != last_min) {
-    last_min = t.tm_min;
+  if (t.tm_min != s_last_min) {
+    s_last_min = t.tm_min;
     lv_label_set_text_fmt(s_time, "%02d:%02d", t.tm_hour, t.tm_min);
-    lv_label_set_text_fmt(s_date, "%s %d %s", GIORNI[t.tm_wday], t.tm_mday, MESI[t.tm_mon]);
+    // "mer 3 dic" / "Wed 3 Dec"
+    lv_label_set_text_fmt(s_date, "%s %d %s", T(S_DAY_0 + t.tm_wday), t.tm_mday, T(S_MON_0 + t.tm_mon));
   }
 }
 
@@ -80,8 +79,10 @@ void ui_clock_create(lv_obj_t *tile) {
   s_spool = ui_pill_text(s_spool_pill, &font_b15, COL_TEXT, "", 88);
   lv_obj_add_flag(s_spool_pill, LV_OBJ_FLAG_HIDDEN);
 
+  s_last_min = -1;
   tick_cb(nullptr);
-  lv_timer_create(tick_cb, 100, nullptr);
+  static lv_timer_t *timer = nullptr;   // uno solo, anche se le schermate vengono ricreate
+  if (!timer) timer = lv_timer_create(tick_cb, 100, nullptr);
 }
 
 void ui_clock_update(const Model &m) {
@@ -107,7 +108,7 @@ void ui_clock_update(const Model &m) {
     int v = (sl->known && sl->initial > 0) ? (int)(sl->grams * 1000 / sl->initial) : 0;
     lv_arc_set_value(s_spool_arc, constrain(v, 0, 1000));
   } else {
-    lv_label_set_text(s_spool, "nessuna bobina");
+    lv_label_set_text(s_spool, T(S_NO_SPOOL));
     lv_obj_set_style_text_color(s_spool, COL_DIM, 0);
     lv_obj_add_flag(s_spool_dot, LV_OBJ_FLAG_HIDDEN);
     if (m.have_printer_data) lv_obj_remove_flag(s_spool_pill, LV_OBJ_FLAG_HIDDEN);

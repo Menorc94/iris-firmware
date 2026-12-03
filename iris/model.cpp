@@ -1,4 +1,5 @@
 #include "model.h"
+#include "i18n.h"
 #include "archive.h"
 #include "config.h"
 #include <Preferences.h>
@@ -274,26 +275,26 @@ float spool_capacity_for(float grams) {
 }
 
 // ------------------------------------------------------------------ nomi colori
-struct NamedColor { uint32_t rgb; const char *name; };
+struct NamedColor { uint32_t rgb; StrId name; };
 static const NamedColor COLORS[] = {
-  {0x000000, "nero"},       {0xFFFFFF, "bianco"},      {0x8E9089, "grigio"},
-  {0xC0C0C0, "grigio chiaro"}, {0x4A4A4A, "grigio scuro"}, {0xA6A9AA, "argento"},
-  {0xC12E1F, "rosso"},      {0xE00000, "rosso"},       {0x800020, "bordeaux"},
-  {0xFF6A13, "arancione"},  {0xF4EE2A, "giallo"},      {0xFFD700, "giallo"},
-  {0xE4BD68, "oro"},        {0xF7E6DE, "beige"},       {0xD8C8A0, "sabbia"},
-  {0x9D432C, "marrone"},    {0x5C3A1E, "marrone scuro"},
-  {0x00AE42, "verde"},      {0x0B6623, "verde scuro"}, {0xA3D82E, "verde lime"},
-  {0x7FB8A4, "verde salvia"},
-  {0x0A2989, "blu"},        {0x0040D0, "blu"},         {0x1B2A4A, "blu notte"},
-  {0x0086D6, "azzurro"},    {0x7EC8E3, "celeste"},     {0x00C8C8, "ciano"},
-  {0x5E43B7, "viola"},      {0xB39DDB, "lilla"},       {0xEC008C, "magenta"},
-  {0xF55A74, "rosa"},       {0xF9B4C8, "rosa chiaro"},
+  {0x000000, S_COL_BLACK},  {0xFFFFFF, S_COL_WHITE},  {0x8E9089, S_COL_GREY},
+  {0xC0C0C0, S_COL_LIGHT_GREY}, {0x4A4A4A, S_COL_DARK_GREY}, {0xA6A9AA, S_COL_SILVER},
+  {0xC12E1F, S_COL_RED},    {0xE00000, S_COL_RED},    {0x800020, S_COL_BURGUNDY},
+  {0xFF6A13, S_COL_ORANGE}, {0xF4EE2A, S_COL_YELLOW}, {0xFFD700, S_COL_YELLOW},
+  {0xE4BD68, S_COL_GOLD},   {0xF7E6DE, S_COL_BEIGE},  {0xD8C8A0, S_COL_SAND},
+  {0x9D432C, S_COL_BROWN},  {0x5C3A1E, S_COL_DARK_BROWN},
+  {0x00AE42, S_COL_GREEN},  {0x0B6623, S_COL_DARK_GREEN}, {0xA3D82E, S_COL_LIME},
+  {0x7FB8A4, S_COL_SAGE},
+  {0x0A2989, S_COL_BLUE},   {0x0040D0, S_COL_BLUE},   {0x1B2A4A, S_COL_NAVY},
+  {0x0086D6, S_COL_AZURE},  {0x7EC8E3, S_COL_LIGHT_BLUE}, {0x00C8C8, S_COL_CYAN},
+  {0x5E43B7, S_COL_PURPLE}, {0xB39DDB, S_COL_LILAC},  {0xEC008C, S_COL_MAGENTA},
+  {0xF55A74, S_COL_PINK},   {0xF9B4C8, S_COL_LIGHT_PINK},
 };
 
 const char *color_name(uint32_t rgb) {
   int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
   long best = LONG_MAX;
-  const char *name = "";
+  StrId name = S_COL_GREY;
   for (const auto &c : COLORS) {
     int cr = (c.rgb >> 16) & 0xFF, cg = (c.rgb >> 8) & 0xFF, cb = c.rgb & 0xFF;
     long rm = (r + cr) / 2;  // distanza "redmean", più vicina alla percezione umana
@@ -301,5 +302,5 @@ const char *color_name(uint32_t rgb) {
     long d = ((512 + rm) * dr * dr >> 8) + 4 * dg * dg + ((767 - rm) * db * db >> 8);
     if (d < best) { best = d; name = c.name; }
   }
-  return name;
+  return T(name);
 }

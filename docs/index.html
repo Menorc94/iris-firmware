@@ -3,41 +3,130 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Installa Iris</title>
-  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <title>Installa Iris · Install Iris</title>
+  <meta name="description" content="Installa il firmware Iris dal browser · Install the Iris firmware from your browser">
+  <!-- ESP Web Tools: installa dal browser (Web Serial). manifest.json e i .bin sono quelli
+       dell'ultima release GitHub, copiati qui dal workflow pages.yml. Il manifest NON chiede di
+       cancellare: con new_install_prompt_erase=false la scheda viene sempre cancellata tutta prima
+       di installare (così si sbloccano anche le schede bloccate). -->
+  <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
   <style>
-    :root { color-scheme: dark; }
-    body { margin: 0; background: #15171d; color: #e8e9ec; font: 17px/1.5 system-ui, sans-serif; }
-    main { max-width: 560px; margin: 0 auto; padding: 32px 16px; }
-    h1 { margin: 0 0 4px; font-size: 28px; }
-    .sub { color: #8e9099; margin: 0 0 24px; }
-    ol { padding-left: 20px; }
-    li { margin-bottom: 10px; }
-    .box { background: #1f222a; border-radius: 14px; padding: 20px; margin: 24px 0; text-align: center; }
-    esp-web-install-button button, esp-web-install-button [slot] { font-size: 18px; }
-    .warn { color: #fac775; }
-    small { color: #8e9099; }
+    :root { color-scheme: dark; --bg:#15171d; --card:#1f222a; --line:#3a3d46; --txt:#e8e9ec; --dim:#8e9099; --acc:#1d9e75; --cyan:#5de0e6; --warn:#fac775; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--txt); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 600px; margin: 0 auto; padding: 24px 16px 48px; }
+    .lang { display: flex; gap: 4px; padding: 4px; margin: 0 0 24px auto; width: max-content; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+    .lang button { border: 0; background: none; color: var(--dim); font: 700 15px system-ui, sans-serif; padding: 8px 14px; border-radius: 9px; cursor: pointer; }
+    .lang button.on { background: var(--acc); color: #fff; }
+    header { display: flex; gap: 16px; align-items: center; margin-bottom: 26px; }
+    header svg { flex: none; }
+    h1 { margin: 0; font-size: 30px; }
+    .sub { color: var(--dim); margin: 2px 0 0; font-size: 15px; }
+    .steps { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+    .steps li { counter-increment: s; display: flex; gap: 14px; align-items: flex-start; background: var(--card); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; }
+    .steps li::before { content: counter(s); flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--acc); color: #fff; font-weight: 800; display: grid; place-items: center; }
+    .box { text-align: center; margin: 26px 0 8px; }
+    .install { border: 0; border-radius: 30px; padding: 16px 40px; font: 800 20px system-ui, sans-serif; color: #fff; cursor: pointer;
+      background: linear-gradient(135deg, #22b585, #168060); box-shadow: 0 10px 26px rgba(29,158,117,.35); }
+    .install:hover { filter: brightness(1.08); }
+    .ver { color: var(--dim); font-size: 14px; margin-top: 10px; }
+    .warn { color: var(--warn); }
+    h2 { font-size: 19px; margin: 34px 0 10px; }
+    .help { background: var(--card); border-radius: 14px; padding: 16px 18px; }
+    .help ol { margin: 8px 0 0; padding-left: 22px; }
+    .help li { margin-bottom: 6px; }
+    .note { color: var(--dim); font-size: 14px; margin-top: 24px; }
+    a { color: var(--cyan); }
+    [data-l] { display: none; }
+    html[lang="it"] [data-l="it"], html[lang="en"] [data-l="en"] { display: revert; }
   </style>
 </head>
 <body>
 <main>
-  <h1>Installa Iris</h1>
-  <p class="sub">Contafilamento per Bambu Lab A1 · Waveshare ESP32-S3-Touch-LCD-1.28</p>
-  <ol>
-    <li>Usa <b>Chrome o Edge sul computer</b> (Safari, Firefox e i telefoni non funzionano).</li>
-    <li>Collega lo schermo al computer con un cavo USB-C <b>per dati</b>.</li>
-    <li>Premi <b>Installa</b>, scegli la porta (di solito "USB Serial" o "CH343") e conferma.
-      Quando chiede di cancellare il dispositivo, rispondi <b>sì</b>.</li>
-    <li>Alla fine lo schermo mostra "Benvenuto in Iris": prosegui dal telefono come indicato sullo schermo.</li>
+  <div class="lang" role="group" aria-label="Lingua / Language">
+    <button type="button" data-set="it">Italiano</button>
+    <button type="button" data-set="en">English</button>
+  </div>
+
+  <header>
+    <svg width="56" height="56" viewBox="0 0 100 100" aria-hidden="true"><path d="M6 50Q50 6 94 50Q50 94 6 50Z" fill="#edeff2" stroke="#1d9e75" stroke-width="4"/><circle cx="50" cy="50" r="20" fill="#1d9e75"/><circle cx="50" cy="50" r="9" fill="#000"/><circle cx="44" cy="44" r="4" fill="#fff"/></svg>
+    <div>
+      <h1><span data-l="it">Installa Iris</span><span data-l="en">Install Iris</span></h1>
+      <p class="sub"><span data-l="it">Contafilamento per Bambu Lab A1</span><span data-l="en">Filament counter for Bambu Lab A1</span>
+        · Waveshare ESP32-S3-Touch-LCD-1.28</p>
+    </div>
+  </header>
+
+  <ol class="steps">
+    <li><div data-l="it">Apri questa pagina con <b>Chrome</b> o <b>Edge</b> sul computer.</div>
+        <div data-l="en">Open this page in <b>Chrome</b> or <b>Edge</b> on a computer.</div></li>
+    <li><div data-l="it">Collega la scheda al computer con il <b>cavo USB-C</b> (un cavo che porta i dati, non solo la carica).</div>
+        <div data-l="en">Connect the board to the computer with the <b>USB-C cable</b> (a data cable, not a charge-only one).</div></li>
+    <li><div data-l="it">Premi <b>Installa Iris</b>, scegli la porta della scheda e conferma. Ci vogliono circa 2 minuti.</div>
+        <div data-l="en">Press <b>Install Iris</b>, pick the board's port and confirm. It takes about 2 minutes.</div></li>
   </ol>
+
   <div class="box">
     <esp-web-install-button manifest="manifest.json">
-      <span slot="unsupported" class="warn">Questo browser non può installare: apri la pagina con Chrome o Edge sul computer.</span>
-      <span slot="not-allowed" class="warn">Serve una pagina https: aprila dall'indirizzo di GitHub Pages.</span>
+      <button slot="activate" class="install"><span data-l="it">Installa Iris</span><span data-l="en">Install Iris</span></button>
+      <p slot="unsupported" class="warn"><span data-l="it">Questo browser non può installare: apri la pagina con Chrome o Edge sul computer.</span><span data-l="en">This browser can't install: open the page in Chrome or Edge on a computer.</span></p>
+      <p slot="not-allowed" class="warn"><span data-l="it">Serve una pagina https: aprila dall'indirizzo di GitHub Pages.</span><span data-l="en">An https page is needed: open it from its GitHub Pages address.</span></p>
     </esp-web-install-button>
+    <div class="ver" id="ver"></div>
   </div>
-  <p><small>Se la porta non compare, installa il driver CH343 di WCH e riprova.
-    Le versioni successive si installano dallo schermo: Impostazioni → Aggiorna.</small></p>
+  <p class="note" style="text-align:center;margin-top:6px">
+    <span data-l="it">Prima di installare la scheda viene cancellata tutta (anche Wi-Fi, account e grammi salvati): così si sistemano anche le schede bloccate.</span>
+    <span data-l="en">Before installing, the board is fully erased (including saved Wi-Fi, account and grams): this also fixes boards that are stuck.</span>
+  </p>
+
+  <h2><span data-l="it">Il computer non vede la scheda?</span><span data-l="en">The computer doesn't see the board?</span></h2>
+  <div class="help">
+    <div data-l="it">Metti la scheda in modalità di caricamento:
+      <ol>
+        <li>tieni premuto il tasto <b>BOOT</b>;</li>
+        <li>premi e rilascia il tasto <b>RESET</b>;</li>
+        <li>lascia il tasto <b>BOOT</b>.</li>
+      </ol>
+      Poi premi di nuovo <b>Installa Iris</b>. Alla fine premi <b>RESET</b> una volta per avviare Iris.
+      Se la porta ancora non compare, prova un altro cavo o un'altra presa USB, oppure installa il driver <b>CH343</b> di WCH.</div>
+    <div data-l="en">Put the board in download mode:
+      <ol>
+        <li>hold the <b>BOOT</b> button;</li>
+        <li>press and release the <b>RESET</b> button;</li>
+        <li>release <b>BOOT</b>.</li>
+      </ol>
+      Then press <b>Install Iris</b> again. When it's done, press <b>RESET</b> once to start Iris.
+      If the port still doesn't show up, try another cable or USB socket, or install WCH's <b>CH343</b> driver.</div>
+  </div>
+
+  <p class="note">
+    <span data-l="it">Dopo l'installazione lo schermo mostra "Benvenuto in Iris" e un QR: prosegui dal telefono (in cima alla pagina scegli Italiano o English).
+      Le versioni successive si installano dallo schermo: Impostazioni → Aggiorna.</span>
+    <span data-l="en">After installing, the screen shows "Welcome to Iris" and a QR code: carry on from your phone (choose Italiano or English at the top of the page).
+      Later versions install from the screen: Settings → Update.</span>
+    <br><a href="https://github.com/menorc94/iris-firmware">github.com/menorc94/iris-firmware</a>
+  </p>
 </main>
+<script>
+  // Lingua: quella scelta l'ultima volta, altrimenti quella del browser
+  const btns = document.querySelectorAll(".lang button");
+  function setLang(l) {
+    document.documentElement.lang = l;
+    btns.forEach(b => b.classList.toggle("on", b.dataset.set === l));
+    try { localStorage.setItem("iris_lang", l); } catch (e) {}
+    showVer();
+  }
+  btns.forEach(b => b.onclick = () => setLang(b.dataset.set));
+  let saved = null;
+  try { saved = localStorage.getItem("iris_lang"); } catch (e) {}
+  // Versione che verrà installata (dal manifest dell'ultima release)
+  let ver = "";
+  function showVer() {
+    if (ver) document.getElementById("ver").textContent = (document.documentElement.lang === "en" ? "Version " : "Versione ") + ver;
+  }
+  fetch("manifest.json", { cache: "no-store" }).then(r => r.json()).then(m => { ver = m.version; showVer(); }).catch(() => {});
+  const browserIt = (navigator.language || "it").toLowerCase().startsWith("it");
+  setLang(saved === "it" || saved === "en" ? saved : (browserIt ? "it" : "en"));
+</script>
 </body>
 </html>

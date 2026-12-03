@@ -19,6 +19,7 @@
 #include "safety.h"
 #include "sensor.h"
 #include "settings.h"
+#include "i18n.h"
 #include "ui.h"
 
 // Finché NTP non risponde, parte dall'ora di compilazione
@@ -47,6 +48,7 @@ void setup() {
 
   safety_boot();      // 3 avvii di fila non riusciti -> configurazione cancellata
   settings_load();    // configurazione rovinata o incompleta -> configurazione dal telefono
+  i18n_init();        // lingua salvata (italiano se non ancora scelta)
   model_init();
   archive_init();
 

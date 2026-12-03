@@ -1,9 +1,11 @@
 # Web flasher su GitHub Pages: pagina docs/index.html + file dell'ULTIMA release.
-# Gira sul ramo main (l'unico a cui Pages permette di pubblicare): dopo ogni Release,
+# Gira sul ramo main (l'unico a cui Pages permette di pubblicare): a ogni release pubblicata, dopo il workflow Release,
 # a ogni modifica di docs/ e a mano (Actions → Pages → Run workflow).
 name: Pages
 
 on:
+  release:
+    types: [published]
   workflow_run:
     workflows: ["Release"]
     types: [completed]

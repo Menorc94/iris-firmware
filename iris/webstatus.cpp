@@ -5,13 +5,14 @@
 #include "model.h"
 #include "net.h"
 #include "config.h"
+#include "i18n.h"
 #include <WebServer.h>
 #include <ArduinoJson.h>
 
 static WebServer s_srv(80);
 static bool s_on = false, s_routes = false;
 
-static const char PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="it"><head><meta charset="utf-8">
+static const char PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Iris</title><style>
 :root{--bg:#15171D;--card:#1F222A;--pill:#0C0D10;--t:#fff;--d:#8E9099;--c:#5DE0E6;--ok:#5DCAA5;--r:#E24B4A}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.4 system-ui,sans-serif;padding:20px 16px}
@@ -22,24 +23,27 @@ main{max-width:460px;margin:0 auto}h1{font-size:26px;margin:0 0 4px;display:flex
 .bar{height:8px;background:var(--pill);border-radius:4px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--c)}
 button{width:100%;border:0;border-radius:24px;padding:13px;font:700 16px system-ui;background:#378ADD;color:#fff;margin-top:14px}
 .note{color:var(--d);font-size:13px;text-align:center;margin-top:8px}.low{color:var(--r)}
-</style></head><body><main>
+</style><script src="/i18n.js"></script></head><body><main>
 <h1><svg width="30" height="30" viewBox="0 0 30 30"><path d="M2 15Q15 3 28 15Q15 27 2 15Z" fill="none" stroke="#5DE0E6" stroke-width="2.5"/><circle cx="15" cy="15" r="5" fill="#5DE0E6"/></svg>Iris</h1>
 <p class="sub" id="ver"></p>
 <div class="card" id="net"></div><div class="card" id="print"></div><div class="card" id="spools"></div><div class="card" id="env"></div>
-<button id="cfg">Configura (apre l'hotspot Iris)</button><p class="note">Per cambiare Wi-Fi o account: collegati poi all'hotspot Iris col QR sullo schermo.</p>
+<button id="cfg" data-t="st_setup"></button><p class="note" data-t="st_note"></p>
 </main><script>
+// Scritte da i18n_strings.h (/i18n.js), nella lingua dello schermo
+const TT=typeof I18N!="undefined"?I18N:{lang:"it",t:{}},L=TT.lang,t=k=>{const e=TT.t[k];return e?e[L=="en"?1:0]:k};
+document.documentElement.lang=L;document.querySelectorAll("[data-t]").forEach(e=>e.innerHTML=t(e.dataset.t));
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const row=(k,v,c="")=>`<div class="row"><span class="k">${k}</span><span class="v ${c}">${v}</span></div>`;
 const dot=ok=>`<span class="dot" style="background:${ok?"#5DCAA5":"#E24B4A"}"></span>`;
 const g=n=>n>=1000?(n/1000).toFixed(2).replace(".",",")+" kg":Math.round(n)+" g";
 async function load(){try{const d=await(await fetch("/api/state")).json();
 $("ver").textContent="iris.local · "+d.ip+" · "+d.version;
-$("net").innerHTML=row("Wi-Fi",dot(true)+esc(d.ssid))+row("Stampante",dot(d.online)+esc(d.printer||"--"))+row("Stato",esc(d.msg));
-const p=d.print;$("print").innerHTML=p.active?row("Stampa",esc(p.file))+row("Avanzamento",p.percent+"%")+row("Strato",p.layer+"/"+p.layers)+row("Tempo rimasto",p.min>=60?Math.floor(p.min/60)+" h "+String(p.min%60).padStart(2,"0")+" min":p.min+" min")+row("Ugello · piatto",p.nozzle+"° · "+p.bed+"°")+`<div class="bar"><i style="width:${p.percent}%"></i></div>`:row("Stampa","nessuna")+row("Ugello · piatto",p.nozzle+"° · "+p.bed+"°");
-$("spools").innerHTML=d.spools.length?d.spools.map(s=>row(`<span class="sp" style="background:#${s.color}"></span>${esc(s.slot)}`,esc(s.type)+" · "+(s.known?g(s.grams):"? g")+(s.active?" ◀":""),s.known&&s.grams<d.low?"low":"")).join(""):row("Bobine","nessuna");
-$("env").innerHTML=d.sensor?row("Temperatura",d.temp.toFixed(1).replace(".",",")+" °C")+row("Umidità",Math.round(d.hum)+"%")+(d.press?row("Pressione",Math.round(d.press)+" hPa"):""):row("Sensore",dot(false)+"non collegato");
+$("net").innerHTML=row("Wi-Fi",dot(true)+esc(d.ssid))+row(t("st_printer"),dot(d.online)+esc(d.printer||"--"))+row(t("st_state"),esc(d.msg));
+const p=d.print;$("print").innerHTML=p.active?row(t("st_print"),esc(p.file))+row(t("st_progress"),p.percent+"%")+row(t("st_layer"),p.layer+"/"+p.layers)+row(t("st_left"),p.min>=60?Math.floor(p.min/60)+" h "+String(p.min%60).padStart(2,"0")+" min":p.min+" min")+row(t("st_temps"),p.nozzle+"° · "+p.bed+"°")+`<div class="bar"><i style="width:${p.percent}%"></i></div>`:row(t("st_print"),t("st_none"))+row(t("st_temps"),p.nozzle+"° · "+p.bed+"°");
+$("spools").innerHTML=d.spools.length?d.spools.map(s=>row(`<span class="sp" style="background:#${s.color}"></span>${esc(s.slot)}`,esc(s.type)+" · "+(s.known?g(s.grams):"? g")+(s.active?" ◀":""),s.known&&s.grams<d.low?"low":"")).join(""):row(t("st_spools"),t("st_none"));
+$("env").innerHTML=d.sensor?row(t("st_temp"),d.temp.toFixed(1).replace(".",",")+" °C")+row(t("st_hum"),Math.round(d.hum)+"%")+(d.press?row(t("st_press"),Math.round(d.press)+" hPa"):""):row(t("st_sensor"),dot(false)+t("st_not_connected"));
 }catch(e){}}
-$("cfg").onclick=async()=>{if(confirm("Aprire l'hotspot di configurazione su Iris?")){await fetch("/api/portal",{method:"POST"});$("cfg").textContent="Hotspot aperto: inquadra il QR sullo schermo"}};
+$("cfg").onclick=async()=>{if(confirm(t("st_ask_portal"))){await fetch("/api/portal",{method:"POST"});$("cfg").textContent=t("st_portal_open")}};
 load();setInterval(load,5000);
 </script></body></html>)HTML";
 
@@ -65,13 +69,13 @@ static void h_state() {
   p["nozzle"] = (int)lroundf(pi.nozzle);
   p["bed"] = (int)lroundf(pi.bed);
   JsonArray sp = d["spools"].to<JsonArray>();
-  static const char *names[] = {"A1", "A2", "A3", "A4", "Esterna"};
+  static const char *AMS[] = {"A1", "A2", "A3", "A4"};
   for (int i = 0; i < SLOT_COUNT; i++) {
     const Slot &s = m.slot[i];
     bool relevant = m.ams_present ? i < 4 : i == SLOT_EXT;
     if (!relevant || !s.present) continue;
     JsonObject o = sp.add<JsonObject>();
-    o["slot"] = names[i];
+    o["slot"] = i == SLOT_EXT ? T(S_EXTERNAL) : AMS[i];
     o["type"] = String(s.type) + " " + color_name(s.color);
     char c[8];
     snprintf(c, sizeof(c), "%06lX", (unsigned long)(s.color & 0xFFFFFF));
@@ -99,11 +103,15 @@ void webstatus_loop(bool should_run) {
       s_routes = true;
       s_srv.on("/", [] { s_srv.send_P(200, "text/html; charset=utf-8", PAGE); });
       s_srv.on("/api/state", h_state);
+      s_srv.on("/i18n.js", [] {
+        s_srv.sendHeader("Cache-Control", "no-store");
+        s_srv.send(200, "application/javascript; charset=utf-8", i18n_web_js());
+      });
       s_srv.on("/api/portal", HTTP_POST, [] {
         s_srv.send(200, "text/plain", "ok");
         net_request_portal(true);
       });
-      s_srv.onNotFound([] { s_srv.send(404, "text/plain", "Non trovato"); });
+      s_srv.onNotFound([] { s_srv.send(404, "text/plain", T(S_NOT_FOUND)); });
     }
     s_srv.begin();
     s_on = true;

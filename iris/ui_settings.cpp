@@ -8,15 +8,16 @@
 #include "settings.h"
 
 enum { T_WIFI, T_PRINTER, T_SENSOR, T_LIGHT };
-static lv_obj_t *s_dot[4], *s_light_lbl, *s_info;
+static lv_obj_t *s_dot[4], *s_light_lbl;
 static Model s_m;   // ultima copia, per i dettagli al tocco
 
 // ------------------------------------------------------------------ dettagli
 static void tile_cb(lv_event_t *e);
+static void lang_close();
 
 static lv_obj_t *tile(lv_obj_t *parent, int idx, int x, int y, UiIcon icon, int iw, int ih, lv_color_t ic,
                       const char *label) {
-  lv_obj_t *t = ui_box(parent, 74, 58, COL_CARD, LV_OPA_COVER, 12);
+  lv_obj_t *t = ui_box(parent, 74, 52, COL_CARD, LV_OPA_COVER, 12);   // 52: sotto c'è posto per "Lingua"
   lv_obj_set_pos(t, x, y);
   lv_obj_add_flag(t, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_style_bg_color(t, COL_LINE, LV_STATE_PRESSED);
@@ -43,7 +44,7 @@ static void bright_cb(lv_event_t *e) {
   int v = lv_slider_get_value(sl);
   display_set_brightness(v);
   lv_label_set_text_fmt(s_bright_pct, "%d%%", (v * 100 + 127) / 255);
-  lv_label_set_text_fmt(s_light_lbl, "Luce %d%%", (v * 100 + 127) / 255);
+  lv_label_set_text_fmt(s_light_lbl, T(S_LIGHT_FMT), (v * 100 + 127) / 255);
 }
 
 static void bright_close_cb(lv_event_t *) {
@@ -64,7 +65,7 @@ static void open_brightness() {
 
   lv_obj_t *sun = ui_icon(s_bright, ICON_SUN, COL_ORANGE, 34, 34);
   lv_obj_align(sun, LV_ALIGN_TOP_MID, 0, 40);
-  lv_obj_t *t = ui_label(s_bright, &font_b18, COL_TEXT, "Luminosità");
+  lv_obj_t *t = ui_label(s_bright, &font_b18, COL_TEXT, T(S_BRIGHTNESS));
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 80);
   s_bright_pct = ui_label(s_bright, &font_n32, COL_TEXT, "");
   lv_obj_align(s_bright_pct, LV_ALIGN_TOP_MID, 0, 104);
@@ -83,7 +84,7 @@ static void open_brightness() {
   lv_obj_add_event_cb(sl, bright_cb, LV_EVENT_VALUE_CHANGED, nullptr);
   lv_obj_send_event(sl, LV_EVENT_VALUE_CHANGED, nullptr);
 
-  lv_obj_t *ok = ui_button(s_bright, "OK", COL_GREEN, 80, 29);
+  lv_obj_t *ok = ui_button(s_bright, T(S_OK), COL_GREEN, 80, 29);
   lv_obj_align(ok, LV_ALIGN_TOP_MID, 0, 197);
   lv_obj_add_event_cb(ok, bright_close_cb, LV_EVENT_CLICKED, nullptr);
 }
@@ -98,15 +99,15 @@ static void tile_cb(lv_event_t *e) {
   char txt[128];
   switch (idx) {
     case T_WIFI:
-      if (s_m.ip[0]) snprintf(txt, sizeof(txt), "%s\nCollegato · %s", s_m.wifi_ssid, s_m.ip);
-      else if (s_m.wifi_ssid[0]) snprintf(txt, sizeof(txt), "%s\nNon collegato", s_m.wifi_ssid);
-      else snprintf(txt, sizeof(txt), "Da configurare dal telefono");
-      dlg_confirm("Wi-Fi", txt, "Configura", "OK", wifi_cb, nullptr);
+      if (s_m.ip[0]) snprintf(txt, sizeof(txt), T(S_WIFI_ON_FMT), s_m.wifi_ssid, s_m.ip);
+      else if (s_m.wifi_ssid[0]) snprintf(txt, sizeof(txt), T(S_WIFI_OFF_FMT), s_m.wifi_ssid);
+      else strlcpy(txt, T(S_SETUP_FROM_PHONE), sizeof(txt));
+      dlg_confirm(T(S_WIFI), txt, T(S_CONFIGURE), T(S_OK), wifi_cb, nullptr);
       break;
     case T_PRINTER:
-      snprintf(txt, sizeof(txt), "%s\n%s", s_m.printer_name[0] ? s_m.printer_name : "Nessuna stampante",
+      snprintf(txt, sizeof(txt), "%s\n%s", s_m.printer_name[0] ? s_m.printer_name : T(S_NO_PRINTER),
                s_m.net_msg[0] ? s_m.net_msg : "--");
-      dlg_confirm("Stampante", txt, "OK", nullptr, nullptr, nullptr);
+      dlg_confirm(T(S_PRINTER), txt, T(S_OK), nullptr, nullptr, nullptr);
       break;
     case T_SENSOR:
       if (s_m.sensor_ok) {
@@ -115,11 +116,11 @@ static void tile_cb(lv_event_t *e) {
         if (!isnan(s_m.hum)) snprintf(h, sizeof(h), "%.0f%%", s_m.hum);
         if (!isnan(s_m.pressure)) snprintf(p, sizeof(p), "\n%.0f hPa", s_m.pressure);
         for (char *c = t; *c; c++) if (*c == '.') *c = ',';
-        snprintf(txt, sizeof(txt), "Collegato\n%s · %s%s", t, h, p);
+        snprintf(txt, sizeof(txt), T(S_SENSOR_ON_FMT), t, h, p);
       } else {
-        snprintf(txt, sizeof(txt), "Non collegato\n(AHT20+BMP280 su SDA %d, SCL %d)", CFG_SENSOR_SDA, CFG_SENSOR_SCL);
+        snprintf(txt, sizeof(txt), T(S_SENSOR_OFF_FMT), CFG_SENSOR_SDA, CFG_SENSOR_SCL);
       }
-      dlg_confirm("Sensore", txt, "OK", nullptr, nullptr, nullptr);
+      dlg_confirm(T(S_SENSOR), txt, T(S_OK), nullptr, nullptr, nullptr);
       break;
     case T_LIGHT: open_brightness(); break;
   }
@@ -143,21 +144,21 @@ static void ota_tick(lv_timer_t *) {
   OtaStatus st = ota_status();
   bool bar = false;
   switch (st.phase) {
-    case OTA_CHECKING: lv_label_set_text(s_ota_msg, "Controllo aggiornamenti…"); break;
-    case OTA_LATEST: lv_label_set_text(s_ota_msg, "Ultima versione già installata"); break;
+    case OTA_CHECKING: lv_label_set_text(s_ota_msg, T(S_OTA_CHECKING)); break;
+    case OTA_LATEST: lv_label_set_text(s_ota_msg, T(S_OTA_LATEST)); break;
     case OTA_DOWNLOADING:
-      lv_label_set_text_fmt(s_ota_msg, "Aggiornamento alla versione %s…", st.version);
+      lv_label_set_text_fmt(s_ota_msg, T(S_OTA_DOWNLOADING_FMT), st.version);
       lv_bar_set_value(s_ota_bar, st.percent, LV_ANIM_OFF);
       lv_label_set_text_fmt(s_ota_pct, "%d%%", st.percent);
       bar = true;
       break;
     case OTA_DONE:
-      lv_label_set_text(s_ota_msg, "Fatto, riavvio…");
+      lv_label_set_text(s_ota_msg, T(S_OTA_DONE));
       lv_bar_set_value(s_ota_bar, 100, LV_ANIM_OFF);
       lv_label_set_text(s_ota_pct, "100%");
       bar = true;
       break;
-    case OTA_FAILED: lv_label_set_text(s_ota_msg, "Aggiornamento non riuscito"); break;
+    case OTA_FAILED: lv_label_set_text(s_ota_msg, T(S_OTA_FAILED)); break;
     default: break;
   }
   if (bar) {
@@ -180,9 +181,10 @@ static void update_cb(lv_event_t *) {
   lv_obj_add_flag(s_ota, LV_OBJ_FLAG_CLICKABLE);   // blocca i tocchi sotto
   lv_obj_remove_flag(s_ota, LV_OBJ_FLAG_SCROLLABLE);
 
-  lv_obj_t *t = ui_label(s_ota, &font_b18, COL_TEXT, "Aggiorna");
+  lv_obj_t *t = ui_label(s_ota, &font_b18, COL_TEXT, T(S_UPDATE));
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 52);
-  lv_obj_t *v = ui_label(s_ota, &font_r14, COL_DIM, "installata v" FW_VERSION);
+  lv_obj_t *v = ui_label(s_ota, &font_r14, COL_DIM, "");
+  lv_label_set_text_fmt(v, T(S_INSTALLED_FMT), FW_VERSION);
   lv_obj_align(v, LV_ALIGN_TOP_MID, 0, 78);
 
   s_ota_msg = ui_label(s_ota, &font_b15, COL_TEXT, "");
@@ -251,7 +253,7 @@ static void ask_tick(lv_timer_t *) {
     ask_close();
     return;
   }
-  lv_label_set_text_fmt(lv_obj_get_child(s_ask_no, 0), "No · %d", left);
+  lv_label_set_text_fmt(lv_obj_get_child(s_ask_no, 0), T(S_NO_FMT), left);
 }
 
 static void ask_touch_cb(lv_event_t *) { s_ask_touch = millis(); }
@@ -265,21 +267,22 @@ static void ask_yes_cb(lv_event_t *) {
 static void ask_show() {
   s_ask = page(lv_layer_top());
   lv_obj_add_event_cb(s_ask, ask_touch_cb, LV_EVENT_PRESSED, nullptr);
-  lv_obj_t *t = ui_label(s_ask, &font_b18, COL_TEXT, "Vuoi davvero ripristinare Iris?");
+  lv_obj_t *t = ui_label(s_ask, &font_b18, COL_TEXT, T(S_RESET_Q));
   lv_obj_set_width(t, 170);
   lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_WRAP);
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 46);
-  lv_obj_t *d = ui_label(s_ask, &font_r14, COL_DIM, "Si cancellano Wi-Fi, account e stampante. Grammi e archivio restano.");
+  lv_obj_t *d = ui_label(s_ask, &font_r14, COL_DIM, T(S_RESET_TXT));
   lv_obj_set_width(d, 184);
   lv_obj_set_style_text_align(d, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_long_mode(d, LV_LABEL_LONG_MODE_WRAP);
   lv_obj_align(d, LV_ALIGN_TOP_MID, 0, 96);
 
-  s_ask_no = ui_button(s_ask, "No · 10", COL_BUTTON, 110, 32);   // grande
+  s_ask_no = ui_button(s_ask, "", COL_BUTTON, 110, 32);   // grande
+  lv_label_set_text_fmt(lv_obj_get_child(s_ask_no, 0), T(S_NO_FMT), 10);
   lv_obj_align(s_ask_no, LV_ALIGN_TOP_MID, 0, 152);
   lv_obj_add_event_cb(s_ask_no, ask_no_cb, LV_EVENT_CLICKED, nullptr);
-  lv_obj_t *yes = ui_button_outline(s_ask, "Sì", COL_RED, COL_PINK, 52, 24);   // piccolo
+  lv_obj_t *yes = ui_button_outline(s_ask, T(S_YES), COL_RED, COL_PINK, 52, 24);   // piccolo
   lv_obj_align(yes, LV_ALIGN_TOP_MID, 0, 192);
   lv_obj_add_event_cb(yes, ask_yes_cb, LV_EVENT_CLICKED, nullptr);
   for (lv_obj_t *b : {s_ask_no, yes}) lv_obj_add_event_cb(b, ask_touch_cb, LV_EVENT_PRESSED, nullptr);
@@ -327,14 +330,14 @@ static lv_obj_t *info_row(lv_obj_t *p, int y, const char *key, const char *val) 
 static void info_cb(lv_event_t *) {
   if (s_info_pg || dlg_open()) return;
   s_info_pg = page(lv_layer_top());
-  lv_obj_t *t = ui_label(s_info_pg, &font_b18, COL_TEXT, "Info");
+  lv_obj_t *t = ui_label(s_info_pg, &font_b18, COL_TEXT, T(S_INFO));
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 24);
-  info_row(s_info_pg, 52, "Versione", "v" FW_VERSION);
-  info_row(s_info_pg, 71, "Indirizzo", "iris.local");
-  info_row(s_info_pg, 90, "Wi-Fi", s_m.wifi_ssid[0] ? s_m.wifi_ssid : "--");
-  info_row(s_info_pg, 109, "IP", s_m.ip[0] ? s_m.ip : "non collegato");
+  info_row(s_info_pg, 52, T(S_VERSION), "v" FW_VERSION);
+  info_row(s_info_pg, 71, T(S_ADDRESS), "iris.local");
+  info_row(s_info_pg, 90, T(S_WIFI), s_m.wifi_ssid[0] ? s_m.wifi_ssid : "--");
+  info_row(s_info_pg, 109, T(S_IP), s_m.ip[0] ? s_m.ip : T(S_NOT_CONNECTED_LC));
 
-  lv_obj_t *ok = ui_button(s_info_pg, "Chiudi", COL_GREEN, 84, 28);
+  lv_obj_t *ok = ui_button(s_info_pg, T(S_CLOSE), COL_GREEN, 84, 28);
   lv_obj_align(ok, LV_ALIGN_TOP_MID, 0, 134);
   lv_obj_add_event_cb(ok, info_close_cb, LV_EVENT_CLICKED, nullptr);
 
@@ -357,7 +360,7 @@ static void info_cb(lv_event_t *) {
   lv_obj_set_style_arc_width(s_fr_ring, 3, LV_PART_INDICATOR);
   lv_obj_set_style_arc_color(s_fr_ring, COL_TRACK, LV_PART_MAIN);
   lv_obj_set_style_arc_color(s_fr_ring, COL_RED, LV_PART_INDICATOR);
-  lv_obj_t *l = ui_label(fr, &font_r14, COL_RED, "Ripristino di fabbrica");
+  lv_obj_t *l = ui_label(fr, &font_r14, COL_RED, T(S_FACTORY_RESET));
   lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 24);
 }
 // Per le catture di prova (demo)
@@ -366,32 +369,72 @@ void ui_settings_show_ask() { ask_show(); }
 void ui_settings_close_pages() {
   ask_close();
   if (s_info_pg) info_close_cb(nullptr);
+  if (s_bright) bright_close_cb(nullptr);
+  lang_close();
 }
 
+// ------------------------------------------------------------------ Lingua
+// Pagina con i due pulsanti "Italiano" / "English" (quello attuale pieno, l'altro contornato).
+// La scelta vale subito: le schermate si ridisegnano senza riavvio (EV_LANG_CHANGED).
+static lv_obj_t *s_lang_pg = nullptr;
+
+static void lang_close() {
+  if (s_lang_pg) lv_obj_delete_async(s_lang_pg);
+  s_lang_pg = nullptr;
+}
+
+static void lang_pick_cb(lv_event_t *e) {
+  Lang l = (Lang)(intptr_t)lv_event_get_user_data(e);
+  lang_close();
+  i18n_change(l);   // se è già quella scelta non succede niente
+}
+
+static void lang_close_cb(lv_event_t *) { lang_close(); }
+
+static void lang_cb(lv_event_t *) {
+  if (s_lang_pg || dlg_open()) return;
+  s_lang_pg = page(lv_layer_top());
+  // Titolo in tutte e due le lingue: chi non capisce quella attuale trova lo stesso la sua
+  lv_obj_t *t = ui_label(s_lang_pg, &font_b18, COL_TEXT, T(S_LANG_TITLE));
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 40);
+  const Lang langs[] = {LANG_IT, LANG_EN};
+  const int names[] = {S_LANG_NAME_IT, S_LANG_NAME_EN};
+  for (int i = 0; i < 2; i++) {
+    bool cur = i18n_lang() == langs[i];
+    lv_obj_t *b = cur ? ui_button(s_lang_pg, T(names[i]), COL_GREEN, 150, 34)
+                      : ui_button_outline(s_lang_pg, T(names[i]), COL_LINE, COL_TEXT, 150, 34);
+    lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 78 + i * 46);
+    lv_obj_add_event_cb(b, lang_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)langs[i]);
+  }
+  lv_obj_t *c = ui_button_outline(s_lang_pg, T(S_CANCEL), lv_color_hex(0x9A9CA3), lv_color_hex(0xE6E6E8), 92, 28);
+  lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 180);
+  lv_obj_add_event_cb(c, lang_close_cb, LV_EVENT_CLICKED, nullptr);
+}
+void ui_settings_show_lang() { lang_cb(nullptr); }
+
 void ui_settings_create(lv_obj_t *t) {
-  lv_obj_t *title = ui_label(t, &font_b18, COL_TEXT, "Impostazioni");
+  lv_obj_t *title = ui_label(t, &font_b18, COL_TEXT, T(S_SETTINGS));
   lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 21);
 
-  tile(t, T_WIFI, 43, 44, ICON_WIFI, 26, 17, COL_TEXT, "Wi-Fi");
-  tile(t, T_PRINTER, 123, 44, ICON_PRINTER, 22, 19, COL_TEXT, "Stampante");
-  tile(t, T_SENSOR, 43, 106, ICON_THERMO, 9, 24, COL_TEXT, "Sensore");
-  s_light_lbl = tile(t, T_LIGHT, 123, 106, ICON_SUN, 26, 26, COL_ORANGE, "Luce");
+  tile(t, T_WIFI, 43, 44, ICON_WIFI, 26, 17, COL_TEXT, T(S_WIFI));
+  tile(t, T_PRINTER, 123, 44, ICON_PRINTER, 22, 19, COL_TEXT, T(S_PRINTER));
+  tile(t, T_SENSOR, 43, 100, ICON_THERMO, 9, 24, COL_TEXT, T(S_SENSOR));
+  s_light_lbl = tile(t, T_LIGHT, 123, 100, ICON_SUN, 26, 26, COL_ORANGE, "");
 
-  s_info = ui_label(t, &font_r14, COL_DIM, "");
-  lv_obj_set_width(s_info, 170);
-  lv_obj_set_style_text_align(s_info, LV_TEXT_ALIGN_CENTER, 0);
-  lv_label_set_long_mode(s_info, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
-  lv_obj_align(s_info, LV_ALIGN_TOP_MID, 0, 165);
+  // Lingua: la scritta dice anche quella attuale ("Lingua · Italiano" / "Language · English")
+  lv_obj_t *lang = ui_button_outline(t, T(S_LANG_BUTTON), COL_LINE, COL_TEXT, 150, 22);
+  lv_obj_align(lang, LV_ALIGN_TOP_MID, 0, 157);
+  lv_obj_add_event_cb(lang, lang_cb, LV_EVENT_CLICKED, nullptr);
 
-  lv_obj_t *upd = ui_button(t, "Aggiorna", COL_BUTTON, 71, 26);
+  lv_obj_t *upd = ui_button(t, T(S_UPDATE), COL_BUTTON, 71, 26);
   lv_obj_set_pos(upd, 49, 184);
   lv_obj_add_event_cb(upd, update_cb, LV_EVENT_CLICKED, nullptr);
 
-  lv_obj_t *inf = ui_button_outline(t, "Info", COL_LINE, COL_TEXT, 66, 26);
+  lv_obj_t *inf = ui_button_outline(t, T(S_INFO), COL_LINE, COL_TEXT, 66, 26);
   lv_obj_set_pos(inf, 124, 184);
   lv_obj_add_event_cb(inf, info_cb, LV_EVENT_CLICKED, nullptr);
 
-  lv_label_set_text_fmt(s_light_lbl, "Luce %d%%", (display_get_brightness() * 100 + 127) / 255);
+  lv_label_set_text_fmt(s_light_lbl, T(S_LIGHT_FMT), (display_get_brightness() * 100 + 127) / 255);
 }
 
 void ui_settings_update(const Model &m) {
@@ -399,5 +442,4 @@ void ui_settings_update(const Model &m) {
   lv_obj_set_style_bg_color(s_dot[T_WIFI], m.ip[0] ? COL_OK : COL_RED, 0);
   lv_obj_set_style_bg_color(s_dot[T_PRINTER], m.net == NET_ONLINE ? COL_OK : COL_RED, 0);
   lv_obj_set_style_bg_color(s_dot[T_SENSOR], m.sensor_ok ? COL_OK : COL_RED, 0);
-  lv_label_set_text(s_info, "iris.local · v" FW_VERSION);
 }

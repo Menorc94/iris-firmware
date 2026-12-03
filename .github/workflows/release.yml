@@ -44,7 +44,7 @@ jobs:
           cp build/iris.ino.partitions.bin out/iris-partitions.bin
           cp "$(find "$HOME/.arduino15/packages/esp32/hardware/esp32" -name boot_app0.bin | head -1)" out/iris-boot_app0.bin
           cat > out/manifest.json <<EOF
-          {"name":"Iris","version":"$VER","new_install_prompt_erase":true,
+          {"name":"Iris","version":"$VER","new_install_prompt_erase":false,
            "builds":[{"chipFamily":"ESP32-S3","parts":[
              {"path":"iris-bootloader.bin","offset":0},
              {"path":"iris-partitions.bin","offset":32768},

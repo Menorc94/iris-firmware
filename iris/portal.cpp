@@ -3,6 +3,7 @@
 #include "bambu_cloud.h"
 #include "bambu_mqtt.h"
 #include "config.h"
+#include "i18n.h"
 #include "model.h"
 #include "settings.h"
 #include <DNSServer.h>
@@ -45,6 +46,12 @@ static void screen_msg(const char *m) {
   model_unlock();
 }
 
+// Scritta tradotta con un parametro (es. "Collegamento a %s…")
+static String fmt(int id, const String &arg) {
+  char b[200];
+  snprintf(b, sizeof(b), T(id), arg.c_str());
+  return String(b);
+}
 static void set_stage(Stage st, const String &msg, const char *screen = nullptr) {
   s_stage = st;
   s_msg = msg;
@@ -134,7 +141,7 @@ static bool busy() { return s_stage == ST_WIFI || s_stage == ST_LOGIN || s_stage
 static void h_connect() {
   if (busy()) return reply_ok();   // già in corso (doppio tocco)
   JsonDocument b;
-  if (!body(b)) return reply_ok(false, "Richiesta non valida");
+  if (!body(b)) return reply_ok(false, T(S_P_BAD_REQUEST));
   d_ssid = b["ssid"] | "";
   d_wpass = b["wpass"] | "";
   d_email = b["email"] | "";
@@ -144,31 +151,31 @@ static void h_connect() {
   d_email.trim();   // spazi copiati per sbaglio all'inizio o alla fine
   d_bpass.trim();
   d_token.trim();
-  if (!d_ssid.length()) return reply_ok(false, "Scegli la rete Wi-Fi");
+  if (!d_ssid.length()) return reply_ok(false, T(S_P_PICK_WIFI));
   if (!d_token.length() && (!d_email.length() || !d_bpass.length()))
-    return reply_ok(false, "Inserisci email e password Bambu Lab");
+    return reply_ok(false, T(S_P_NEED_LOGIN));
   s_token_hint = false;
   s_token = "";
   s_uid = "";
   s_choice = "";
   s_t0 = millis();
   if (WiFi.status() == WL_CONNECTED && WiFi.SSID() == d_ssid) {
-    set_stage(ST_LOGIN, "Accesso a Bambu Lab…", "Accesso a Bambu Lab…");
+    set_stage(ST_LOGIN, T(S_P_LOGIN), T(S_P_LOGIN));
   } else {
     WiFi.disconnect(false, false);
     WiFi.begin(d_ssid.c_str(), d_wpass.c_str());
-    set_stage(ST_WIFI, "Collegamento a " + d_ssid + "…", "Collegamento al Wi-Fi…");
+    set_stage(ST_WIFI, fmt(S_P_CONNECTING_TO_FMT, d_ssid), T(S_P_WIFI_SCREEN));
   }
   reply_ok();
 }
 
 static void h_code() {
   JsonDocument b;
-  if (!body(b) || s_stage != ST_CODE) return reply_ok(false, "Nessun codice richiesto");
+  if (!body(b) || s_stage != ST_CODE) return reply_ok(false, T(S_P_NO_CODE));
   s_code = b["code"] | "";
   s_code.trim();
-  if (s_code.length() < 4) return reply_ok(false, "Inserisci il codice ricevuto via email");
-  set_stage(ST_CODE_CHECK, "Verifica del codice…", "Verifica del codice…");
+  if (s_code.length() < 4) return reply_ok(false, T(S_P_ENTER_CODE));
+  set_stage(ST_CODE_CHECK, T(S_P_CHECK_CODE), T(S_P_CHECK_CODE));
   reply_ok();
 }
 
@@ -176,7 +183,7 @@ static void h_choose() {
   JsonDocument b;
   if (!body(b) || s_stage != ST_CHOOSE) return reply_ok(false);
   s_choice = b["serial"] | "";
-  set_stage(ST_PRINTERS, "Salvataggio…");
+  set_stage(ST_PRINTERS, T(S_P_SAVING));
   reply_ok();
 }
 
@@ -188,6 +195,21 @@ static void h_status() {
   if (s_stage == ST_CHOOSE) d["printers"] = s_printers.as<JsonArrayConst>();
   if (s_stage == ST_DONE) d["printer"] = settings().printer_name;
   send_json(d);
+}
+
+// Lingua scelta in cima alla pagina: vale subito anche per lo schermo e per i messaggi qui sotto
+static void h_lang() {
+  JsonDocument b;
+  Lang l;
+  if (!body(b) || !i18n_parse(b["lang"] | "", l)) return reply_ok(false, T(S_P_BAD_REQUEST));
+  i18n_change(l);
+  if (s_stage == ST_IDLE) screen_msg(T(S_TAP_OTHER_QR));
+  reply_ok();
+}
+
+static void h_i18n() {
+  s_web.sendHeader("Cache-Control", "no-store");
+  s_web.send(200, "application/javascript; charset=utf-8", i18n_web_js());
 }
 
 // ------------------------------------------------------------------ passi della procedura
@@ -210,35 +232,33 @@ static void save_and_finish(const char *serial, const char *name) {
   strlcpy(m.wifi_ssid, d_ssid.c_str(), sizeof(m.wifi_ssid));
   m.configured = true;
   m.net = NET_MQTT_CONNECTING;
-  strlcpy(m.net_msg, "Connessione alla stampante...", sizeof(m.net_msg));
+  strlcpy(m.net_msg, T(S_NET_PRINTER), sizeof(m.net_msg));
   model_touch();
   model_unlock();
   model_push_event(EV_CONFIG_SAVED);
 
   s_done_at = millis();
-  set_stage(ST_DONE, String("Collegato a ") + name, "Collegato");
+  set_stage(ST_DONE, fmt(S_P_CONNECTED_TO_FMT, name), T(S_CONNECTED));
 }
 
-static void fail(const String &msg, const char *screen = "Errore: guarda il telefono") {
+static void fail(const String &msg, const char *screen = nullptr) {
   // Se il Wi-Fi non si è collegato, ferma i tentativi: mentre la scheda cerca la rete su
   // tutti i canali l'hotspot diventa instabile e il telefono potrebbe staccarsi.
   if (WiFi.status() != WL_CONNECTED) WiFi.disconnect(false, false);
-  set_stage(ST_ERROR, msg, screen);
+  set_stage(ST_ERROR, msg, screen ? screen : T(S_P_ERROR_SCREEN));
 }
 
 static void step_login_result(LoginResult r) {
   if (r == LOGIN_OK) {
     s_token = s_login.token;
-    set_stage(ST_PRINTERS, "Cerco la stampante…", "Cerco la stampante…");
+    set_stage(ST_PRINTERS, T(S_P_FIND_PRINTER), T(S_P_FIND_PRINTER));
   } else if (r == LOGIN_NEED_EMAIL_CODE) {
-    set_stage(ST_CODE, "Bambu Lab ti ha inviato un codice via email: inseriscilo qui sotto.",
-              "Inserisci il codice sul telefono");
+    set_stage(ST_CODE, T(S_P_CODE_SENT), T(S_P_CODE_SCREEN));
   } else if (r == LOGIN_NEED_TFA) {
     s_token_hint = true;
-    fail("Il tuo account usa un'app di autenticazione: Iris non può completare questa verifica. "
-         "Usa l'accesso con token (in fondo alla pagina).");
+    fail(T(S_P_TFA));
   } else {
-    fail(s_login.error.length() ? s_login.error : String("Accesso non riuscito"));
+    fail(s_login.error.length() ? s_login.error : String(T(S_P_LOGIN_FAILED)));
   }
 }
 
@@ -249,9 +269,9 @@ static void run_steps() {
       uint32_t el = millis() - s_t0;
       if (st == WL_CONNECTED) {
         Serial.printf("[portale] Wi-Fi ok, IP %s\n", WiFi.localIP().toString().c_str());
-        set_stage(ST_LOGIN, "Accesso a Bambu Lab…", "Accesso a Bambu Lab…");
+        set_stage(ST_LOGIN, T(S_P_LOGIN), T(S_P_LOGIN));
       } else if (el > 25000 || (el > 10000 && (st == WL_CONNECT_FAILED || st == WL_NO_SSID_AVAIL))) {
-        fail("Non riesco a collegarmi a " + d_ssid + ": controlla la password del Wi-Fi.");
+        fail(fmt(S_P_WIFI_FAILED_FMT, d_ssid));
       }
       break;
     }
@@ -275,30 +295,30 @@ static void run_steps() {
       break;
     case ST_CODE_CHECK: {
       LoginResult r = bambu_login_code(d_region, d_email, s_code, s_login);
-      if (r == LOGIN_ERROR) set_stage(ST_CODE, "Codice non valido o scaduto: controlla e riprova.", "Inserisci il codice sul telefono");
+      if (r == LOGIN_ERROR) set_stage(ST_CODE, T(S_P_CODE_BAD), T(S_P_CODE_SCREEN));
       else step_login_result(r);
       break;
     }
     case ST_PRINTERS: {
       String err;
       if (!s_uid.length() && !bambu_get_uid(d_region, s_token, s_uid, err)) {
-        fail(d_token.length() ? "Token non valido o scaduto (" + err + ")" : "Accesso riuscito ma account non letto: " + err);
+        fail(fmt(d_token.length() ? S_P_TOKEN_BAD_FMT : S_P_ACCOUNT_FMT, err));
         break;
       }
       if (s_choice.length()) {   // scelta fatta dall'elenco
         for (JsonObject p : s_printers.as<JsonArray>())
           if (s_choice == (const char *)(p["dev_id"] | "")) return save_and_finish(p["dev_id"] | "", p["name"] | "");
-        fail("Stampante non trovata");
+        fail(T(S_P_PRINTER_NOT_FOUND));
         break;
       }
       if (!bambu_list_printers(d_region, s_token, s_printers, err)) {
-        fail("Non riesco a leggere le stampanti: " + err);
+        fail(fmt(S_P_PRINTERS_FAILED_FMT, err));
         break;
       }
       int n = s_printers.as<JsonArray>().size();
-      if (n == 0) fail("Nessuna stampante collegata a questo account Bambu Lab.");
+      if (n == 0) fail(T(S_P_NO_PRINTERS));
       else if (n == 1) save_and_finish(s_printers[0]["dev_id"] | "", s_printers[0]["name"] | "");
-      else set_stage(ST_CHOOSE, "Hai più stampanti: tocca quella da seguire.", "Scegli la stampante sul telefono");
+      else set_stage(ST_CHOOSE, T(S_P_CHOOSE), T(S_P_CHOOSE_SCREEN));
       break;
     }
     default:
@@ -365,6 +385,8 @@ void portal_start() {
     s_web.on("/api/code", HTTP_POST, h_code);
     s_web.on("/api/choose", HTTP_POST, h_choose);
     s_web.on("/api/status", HTTP_GET, h_status);
+    s_web.on("/api/lang", HTTP_POST, h_lang);
+    s_web.on("/i18n.js", HTTP_GET, h_i18n);
     // Verifiche di connessione dei sistemi operativi: rispondiamo "tutto ok", così il telefono
     // NON apre la finestra captive (che su iOS si chiude quando l'app va in background e fa
     // perdere tutto) e resta collegato all'hotspot. La pagina si apre in Safari/Chrome col QR 2.
@@ -380,7 +402,7 @@ void portal_start() {
   }
   s_web.begin();
   s_active = true;
-  screen_msg("Tocca per l'altro QR");
+  screen_msg(T(S_TAP_OTHER_QR));
   Serial.printf("[portale] hotspot \"%s\" password %s canale %d, %d reti trovate\n", CFG_AP_SSID, s_ap_pass, ch, s_nnets);
 }
 

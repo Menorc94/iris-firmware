@@ -54,7 +54,8 @@ struct Model {
 
 // Eventi dal modello all'interfaccia
 // EV_PRINT_ENDED: slot = 1 completata, 0 annullata/fallita
-enum UiEventType { EV_SPOOL_INSERTED, EV_PRINT_STARTED, EV_PRINT_ENDED, EV_PORTAL_ON, EV_PORTAL_OFF, EV_CONFIG_SAVED };
+enum UiEventType { EV_SPOOL_INSERTED, EV_PRINT_STARTED, EV_PRINT_ENDED, EV_PORTAL_ON, EV_PORTAL_OFF, EV_CONFIG_SAVED,
+                   EV_LANG_CHANGED };
 struct UiEvent { UiEventType type; int slot; };
 
 void model_init();
@@ -82,7 +83,7 @@ void model_correct_grams(int s, float grams);              // correzione manuale
 // Slot da mostrare come "attivo" nelle schermate (con lock preso)
 int model_display_slot();
 
-// Nome italiano del colore più vicino (es. "rosso")
+// Nome del colore più vicino nella lingua attuale (es. "rosso" / "red")
 const char *color_name(uint32_t rgb);
 
 // Capacità nominale da usare quando non è nota: 1000 g, o la prima taglia che contiene i grammi

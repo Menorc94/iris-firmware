@@ -26,11 +26,27 @@ Guida utente completa: `LEGGIMI.md` (cablaggio, configurazione, uso, pubblicazio
   `ota.cpp` aggiornamento da GitHub · `safety.cpp` anti-blocco · `sensor.cpp`.
 - Schermate (tileview, si scorre): **orologio**, **stampa** (+ fine stampa a tutto schermo,
   60 s poi orologio), **filamento** (bobina singola o 4 slot AMS), **archivio**, **impostazioni**
-  (Wi-Fi, Stampante, Sensore, Luce; pulsanti **Aggiorna** e **Info**). Dialoghi in `ui_dialogs.cpp`
+  (Wi-Fi, Stampante, Sensore, Luce; pulsante **Lingua**; pulsanti **Aggiorna** e **Info**). Dialoghi in `ui_dialogs.cpp`
   (bobina nuova con capacità nominale, "È questa?", elenco). Benvenuto e QR in `ui_splash`/`ui_setup`.
 - Grafica: identica alle anteprime in `anteprime\`; font Nunito generati (`tools\genfonts_all.ps1`).
   **Regola**: nessuna scritta/pastiglia/pulsante deve uscire dal cerchio o toccare gli anelli
   (margine ≥ 6 px). Colori del filamento sempre reali, mai il rosso delle anteprime.
+
+## Lingue (italiano / inglese)
+
+- **Tutte** le scritte stanno in `iris\i18n_strings.h`: `X(S_ID, "it", "en")` per il firmware
+  (si usano con `T(S_ID)`), `W(chiave, "it", "en")` per le pagine web. **Mai testi scritti
+  direttamente nel codice** (solo log seriali e chiavi tecniche). I `%s`/`%d` uguali nelle due lingue.
+- `i18n.cpp`: lingua attuale, `i18n_change()` la salva in `Settings.lang` ("it"/"en", vuota =
+  non scelta → italiano) e manda `EV_LANG_CHANGED`: `ui_rebuild()` ricrea le schermate **senza
+  riavvio** (chiude finestre/pagine, torna sulla stessa tile; i timer delle schermate sono creati
+  una volta sola). Il ripristino di fabbrica cancella `lang` → scelta iniziale.
+- Pagine web (portale hotspot e iris.local): niente testi nell'HTML, usano `data-t`/`t()` con
+  `/i18n.js` generato dalla scheda. Il portale ha in cima **Italiano / English** (`POST /api/lang`,
+  vale subito anche per lo schermo).
+- Date: `S_DAY_*` / `S_MON_*` ("mer 3 dic" / "Wed 3 Dec"). Nomi dei colori tradotti in `model.cpp`.
+- Testi inglesi più lunghi: controllare sempre con le catture (`lang en` + `demo X` + `shot`)
+  che restino dentro il cerchio; se no accorciare la traduzione.
 
 ## Compilare e caricare
 
@@ -43,9 +59,9 @@ Guida utente completa: `LEGGIMI.md` (cablaggio, configurazione, uso, pubblicazio
 (partizioni con **due slot OTA app0/app1**: non cambiarle, servono all'aggiornamento).
 
 Verifica senza toccare lo schermo, via seriale 115200 (aprire la porta NON resetta la scheda):
-`demo <clock|print|printw|end|spool|ams|archive|confirm|new|list|info|ask|settings|off>`, `shot`
+`demo <clock|print|printw|end|spool|ams|archive|confirm|new|list|info|ask|lang|settings|off>`, `shot`
 (→ `tools\screenshot.ps1 -Port COM3 -Demo X -Out f.png`), `sim` (stampa simulata, rimette i
-grammi), `tile?`, `setg <slot> <grammi>`. Per riavviare: impulso su RTS.
+grammi), `tile?`, `setg <slot> <grammi>`, `lang it|en` (cambia e salva la lingua). Per riavviare: impulso su RTS.
 
 ## Pubblicare una nuova versione (pulsante "Aggiorna")
 
@@ -58,7 +74,18 @@ grammi), `tile?`, `setg <slot> <grammi>`. Per riavviare: impulso su RTS.
    (oppure solo `git tag vX.Y.Z; git push origin vX.Y.Z`: l'Action `release.yml` compila e
    crea la release da sola se non esiste).
 4. L'Action `pages.yml` pubblica il web flasher (https://menorc94.github.io/iris-firmware/) con
-   i file dell'ultima release; gira sul ramo main (Pages non accetta deploy dai tag).
+   i file dell'ultima release; gira sul ramo main (Pages non accetta deploy dai tag) a ogni
+   release pubblicata, dopo `release.yml`, a ogni modifica di `docs/` o a mano.
+
+## Web flasher (prima installazione)
+
+- `docs\index.html`: pagina italiano/inglese con **ESP Web Tools** (versione fissa nell'URL unpkg),
+  pulsante "Installa Iris" / "Install Iris" (`slot="activate"`), 3 passi (Chrome/Edge, cavo
+  USB-C, Installa) e l'aiuto BOOT/RESET se il PC non vede la scheda.
+- `manifest.json` con `"new_install_prompt_erase": false`: ESP Web Tools cancella **sempre**
+  tutta la scheda prima di installare (verificato nel codice di ESP Web Tools 10.5.2: senza
+  Improv e con false → `_startInstall(true)`). Lo generano `tools\release.ps1` e `release.yml`:
+  tenerli uguali.
 
 Iris confronta il tag di `releases/latest` con FW_VERSION; se più nuovo scarica `iris.bin`
 (HTTPS col bundle di certificati del core, redirect seguiti) e lo scrive nello slot libero.

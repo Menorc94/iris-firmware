@@ -75,19 +75,23 @@ static lv_obj_t *qr_page(lv_obj_t *o, const char *title, const char *data, const
   return p;
 }
 
+static bool s_configured = false;
+
 void ui_setup_show(bool configured) {
+  s_configured = configured;
   lv_obj_t *o = new_overlay();
   s_state = SS_QR;
   lv_obj_add_event_cb(o, toggle_cb, LV_EVENT_CLICKED, nullptr);
 
-  char wifi[96], pw[32];
+  char wifi[96], pw[32], t1[48];
   snprintf(wifi, sizeof(wifi), "WIFI:T:WPA;S:%s;P:%s;;", CFG_AP_SSID, portal_ap_password());
-  snprintf(pw, sizeof(pw), "Password %s", portal_ap_password());
-  s_page[0] = qr_page(o, "1 · Wi-Fi " CFG_AP_SSID, wifi, "Collegati all'hotspot", pw);
-  s_page[1] = qr_page(o, "2 · Apri la pagina", "http://192.168.4.1", "Si apre nel browser", "192.168.4.1");
+  snprintf(pw, sizeof(pw), T(S_PASSWORD_FMT), portal_ap_password());
+  snprintf(t1, sizeof(t1), T(S_SETUP_STEP1_FMT), CFG_AP_SSID);
+  s_page[0] = qr_page(o, t1, wifi, T(S_SETUP_JOIN), pw);
+  s_page[1] = qr_page(o, T(S_SETUP_STEP2), "http://192.168.4.1", T(S_SETUP_BROWSER), "192.168.4.1");
 
   // Riga di stato comune (passo della configurazione)
-  s_step = ui_label(o, &font_r14, COL_ACCENT, "Tocca per l'altro QR");
+  s_step = ui_label(o, &font_r14, COL_ACCENT, T(S_TAP_OTHER_QR));
   lv_obj_set_width(s_step, 150);
   lv_obj_set_style_text_align(s_step, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_long_mode(s_step, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
@@ -121,7 +125,7 @@ void ui_setup_saved() {
   lv_obj_set_style_arc_color(sp, COL_ACCENT, LV_PART_INDICATOR);
   lv_obj_set_style_arc_width(sp, 6, LV_PART_MAIN);
   lv_obj_set_style_arc_width(sp, 6, LV_PART_INDICATOR);
-  lv_obj_t *l = ui_label(o, &font_b18, COL_TEXT, "Collegamento…");
+  lv_obj_t *l = ui_label(o, &font_b18, COL_TEXT, T(S_CONNECTING));
   lv_obj_align(l, LV_ALIGN_CENTER, 0, 42);
   s_step = ui_label(o, &font_r14, COL_DIM, "");
   lv_obj_set_width(s_step, 170);
@@ -156,7 +160,7 @@ static void show_done() {
   lv_obj_set_style_shadow_opa(c, LV_OPA_60, 0);
   lv_obj_t *ok = ui_icon(c, ICON_CHECK, lv_color_white(), 54, 54);
   lv_obj_center(ok);
-  lv_obj_t *l = ui_label(o, &font_b26, COL_TEXT, "Collegato");
+  lv_obj_t *l = ui_label(o, &font_b26, COL_TEXT, T(S_CONNECTED));
   lv_obj_align(l, LV_ALIGN_CENTER, 0, 46);
   lv_obj_fade_in(o, 250, 0);
   lv_timer_create(done_timer_cb, 2500, nullptr);
@@ -170,14 +174,14 @@ static void error_ok_cb(lv_event_t *) {
 static void show_error(const char *msg) {
   lv_obj_t *o = new_overlay();
   s_state = SS_DONE;   // nessun altro aggiornamento automatico
-  lv_obj_t *t = ui_label(o, &font_b18, COL_RED, "Non collegato");
+  lv_obj_t *t = ui_label(o, &font_b18, COL_RED, T(S_NOT_CONNECTED));
   lv_obj_align(t, LV_ALIGN_CENTER, 0, -50);
   lv_obj_t *l = ui_label(o, &font_r14, COL_SOFT, msg);
   lv_obj_set_width(l, 180);
   lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
   lv_obj_align(l, LV_ALIGN_CENTER, 0, -6);
-  lv_obj_t *b = ui_button(o, "OK", COL_GREEN, 80, 29);
+  lv_obj_t *b = ui_button(o, T(S_OK), COL_GREEN, 80, 29);
   lv_obj_align(b, LV_ALIGN_CENTER, 0, 52);
   lv_obj_add_event_cb(b, error_ok_cb, LV_EVENT_CLICKED, nullptr);
 }
@@ -195,7 +199,7 @@ void ui_setup_update(const Model &m) {
   if (s_state != SS_CONNECT) return;
   if (s_step) lv_label_set_text(s_step, m.net_msg);
   if (m.net == NET_ONLINE) show_done();
-  else if (millis() - s_since > 60000) show_error(m.net_msg[0] ? m.net_msg : "La stampante non risponde");
+  else if (millis() - s_since > 60000) show_error(m.net_msg[0] ? m.net_msg : T(S_PRINTER_SILENT));
 }
 
 void ui_setup_hide() {
@@ -207,4 +211,9 @@ void ui_setup_hide() {
     s_step = nullptr;
   }
   s_state = SS_NONE;
+}
+
+// Cambio lingua mentre si configura dal telefono: ridisegna i QR con le scritte nuove
+void ui_setup_relang() {
+  if (s_state == SS_QR) ui_setup_show(s_configured);
 }
