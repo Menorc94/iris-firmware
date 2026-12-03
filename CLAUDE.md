@@ -74,8 +74,8 @@ grammi), `tile?`, `setg <slot> <grammi>`, `lang it|en` (cambia e salva la lingua
    (oppure solo `git tag vX.Y.Z; git push origin vX.Y.Z`: l'Action `release.yml` compila e
    crea la release da sola se non esiste).
 4. L'Action `pages.yml` pubblica il web flasher (https://menorc94.github.io/iris-firmware/) con
-   i file dell'ultima release; gira sul ramo main (Pages non accetta deploy dai tag) a ogni
-   release pubblicata, dopo `release.yml`, a ogni modifica di `docs/` o a mano.
+   i file dell'ultima release; gira sul ramo main (Pages non accetta deploy dai tag: niente trigger
+   `release`) dopo `release.yml` (che parte anche con `gh release create`), a ogni modifica di `docs/` o a mano.
 
 ## Web flasher (prima installazione)
 
