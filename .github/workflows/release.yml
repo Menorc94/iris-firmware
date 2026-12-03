@@ -55,12 +55,15 @@ jobs:
           EOF
           mkdir -p site && cp docs/index.html out/* site/
 
-      - name: Crea la release
-        uses: softprops/action-gh-release@v2
-        with:
-          name: Iris v${{ env.VER }}
-          files: out/*
-
+      - name: Crea la release (se esiste già, ad esempio fatta a mano, non tocca i suoi file)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME già presente: file lasciati com'erano"
+          else
+            gh release create "$GITHUB_REF_NAME" out/* --title "Iris v$VER" --notes "Iris v$VER"
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
