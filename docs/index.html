@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Installa Iris</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #15171d; color: #e8e9ec; font: 17px/1.5 system-ui, sans-serif; }
+    main { max-width: 560px; margin: 0 auto; padding: 32px 16px; }
+    h1 { margin: 0 0 4px; font-size: 28px; }
+    .sub { color: #8e9099; margin: 0 0 24px; }
+    ol { padding-left: 20px; }
+    li { margin-bottom: 10px; }
+    .box { background: #1f222a; border-radius: 14px; padding: 20px; margin: 24px 0; text-align: center; }
+    esp-web-install-button button, esp-web-install-button [slot] { font-size: 18px; }
+    .warn { color: #fac775; }
+    small { color: #8e9099; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Installa Iris</h1>
+  <p class="sub">Contafilamento per Bambu Lab A1 · Waveshare ESP32-S3-Touch-LCD-1.28</p>
+  <ol>
+    <li>Usa <b>Chrome o Edge sul computer</b> (Safari, Firefox e i telefoni non funzionano).</li>
+    <li>Collega lo schermo al computer con un cavo USB-C <b>per dati</b>.</li>
+    <li>Premi <b>Installa</b>, scegli la porta (di solito "USB Serial" o "CH343") e conferma.
+      Quando chiede di cancellare il dispositivo, rispondi <b>sì</b>.</li>
+    <li>Alla fine lo schermo mostra "Benvenuto in Iris": prosegui dal telefono come indicato sullo schermo.</li>
+  </ol>
+  <div class="box">
+    <esp-web-install-button manifest="manifest.json">
+      <span slot="unsupported" class="warn">Questo browser non può installare: apri la pagina con Chrome o Edge sul computer.</span>
+      <span slot="not-allowed" class="warn">Serve una pagina https: aprila dall'indirizzo di GitHub Pages.</span>
+    </esp-web-install-button>
+  </div>
+  <p><small>Se la porta non compare, installa il driver CH343 di WCH e riprova.
+    Le versioni successive si installano dallo schermo: Impostazioni → Aggiorna.</small></p>
+</main>
+</body>
+</html>

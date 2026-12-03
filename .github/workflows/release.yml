@@ -1,0 +1,76 @@
+# Pubblica una versione di Iris da sola: basta caricare un tag "vX.Y.Z" (uguale a FW_VERSION).
+# Compila, crea la release con iris.bin (per il pulsante Aggiorna) e aggiorna il web flasher
+# su GitHub Pages (Settings → Pages → Source: GitHub Actions).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Controlla che il tag sia uguale a FW_VERSION
+        run: |
+          VER=$(grep -oP '#define FW_VERSION\s+"\K[0-9.]+' iris/config.h)
+          echo "FW_VERSION=$VER, tag=${GITHUB_REF_NAME}"
+          test "v$VER" = "${GITHUB_REF_NAME}"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Core ESP32 e librerie (stesse versioni del PC)
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@4.0.0 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "lvgl@9.6.0" "ArduinoJson@7.4.3" "PubSubClient@2.8"
+          cp lv_conf.h "$HOME/Arduino/libraries/lv_conf.h"
+
+      - name: Compila
+        run: |
+          arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=default,FlashSize=16M,PSRAM=enabled,PartitionScheme=app3M_fat9M_16MB" --output-dir build iris
+
+      - name: Prepara i file
+        run: |
+          mkdir -p out
+          cp build/iris.ino.bin out/iris.bin
+          cp build/iris.ino.bootloader.bin out/iris-bootloader.bin
+          cp build/iris.ino.partitions.bin out/iris-partitions.bin
+          cp "$(find "$HOME/.arduino15/packages/esp32/hardware/esp32" -name boot_app0.bin | head -1)" out/iris-boot_app0.bin
+          cat > out/manifest.json <<EOF
+          {"name":"Iris","version":"$VER","new_install_prompt_erase":true,
+           "builds":[{"chipFamily":"ESP32-S3","parts":[
+             {"path":"iris-bootloader.bin","offset":0},
+             {"path":"iris-partitions.bin","offset":32768},
+             {"path":"iris-boot_app0.bin","offset":57344},
+             {"path":"iris.bin","offset":65536}]}]}
+          EOF
+          mkdir -p site && cp docs/index.html out/* site/
+
+      - name: Crea la release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Iris v${{ env.VER }}
+          files: out/*
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

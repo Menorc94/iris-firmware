@@ -1,0 +1,21 @@
+# File di compilazione
+build/
+iris/build/
+release/
+*.elf
+*.map
+
+# Cartelle temporanee e degli editor
+.vscode/
+.idea/
+*.tmp
+*.log
+Thumbs.db
+desktop.ini
+
+# Dati personali: nel codice non ce ne sono (Wi-Fi, account e stampante si inseriscono dal
+# telefono e restano solo nella memoria dello schermo). Se un giorno servisse un file con
+# credenziali, chiamalo così e resterà fuori dal repository:
+iris/secrets.h
+secrets.*
+*.env

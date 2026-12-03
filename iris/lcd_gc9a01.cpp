@@ -1,0 +1,127 @@
+#include "lcd_gc9a01.h"
+#include "board_pins.h"
+#include <Arduino.h>
+#include <SPI.h>
+
+static SPIClass s_spi(FSPI);
+static SPISettings s_cfg;
+
+static inline void cmd(uint8_t c) {
+  digitalWrite(LCD_DC, LOW);
+  s_spi.write(c);
+  digitalWrite(LCD_DC, HIGH);
+}
+
+static void cmd_data(uint8_t c, const uint8_t *d, size_t n) {
+  cmd(c);
+  if (n) s_spi.writeBytes(d, n);
+}
+
+#define CD(c, ...)                                   \
+  do {                                               \
+    static const uint8_t _d[] = {__VA_ARGS__};       \
+    cmd_data(c, _d, sizeof(_d));                     \
+  } while (0)
+
+static void init_sequence() {
+  cmd(0xEF);
+  CD(0xEB, 0x14);
+  cmd(0xFE);
+  cmd(0xEF);
+  CD(0xEB, 0x14);
+  CD(0x84, 0x40);
+  CD(0x85, 0xFF);
+  CD(0x86, 0xFF);
+  CD(0x87, 0xFF);
+  CD(0x88, 0x0A);
+  CD(0x89, 0x21);
+  CD(0x8A, 0x00);
+  CD(0x8B, 0x80);
+  CD(0x8C, 0x01);
+  CD(0x8D, 0x01);
+  CD(0x8E, 0xFF);
+  CD(0x8F, 0xFF);
+  CD(0xB6, 0x00, 0x20);
+  CD(0x3A, 0x05);  // RGB565
+  CD(0x90, 0x08, 0x08, 0x08, 0x08);
+  CD(0xBD, 0x06);
+  CD(0xBC, 0x00);
+  CD(0xFF, 0x60, 0x01, 0x04);
+  CD(0xC3, 0x13);
+  CD(0xC4, 0x13);
+  CD(0xC9, 0x22);
+  CD(0xBE, 0x11);
+  CD(0xE1, 0x10, 0x0E);
+  CD(0xDF, 0x21, 0x0C, 0x02);
+  CD(0xF0, 0x45, 0x09, 0x08, 0x08, 0x26, 0x2A);
+  CD(0xF1, 0x43, 0x70, 0x72, 0x36, 0x37, 0x6F);
+  CD(0xF2, 0x45, 0x09, 0x08, 0x08, 0x26, 0x2A);
+  CD(0xF3, 0x43, 0x70, 0x72, 0x36, 0x37, 0x6F);
+  CD(0xED, 0x1B, 0x0B);
+  CD(0xAE, 0x77);
+  CD(0xCD, 0x63);
+  CD(0x70, 0x07, 0x07, 0x04, 0x0E, 0x0F, 0x09, 0x07, 0x08, 0x03);
+  CD(0xE8, 0x34);
+  CD(0x62, 0x18, 0x0D, 0x71, 0xED, 0x70, 0x70, 0x18, 0x0F, 0x71, 0xEF, 0x70, 0x70);
+  CD(0x63, 0x18, 0x11, 0x71, 0xF1, 0x70, 0x70, 0x18, 0x13, 0x71, 0xF3, 0x70, 0x70);
+  CD(0x64, 0x28, 0x29, 0xF1, 0x01, 0xF1, 0x00, 0x07);
+  CD(0x66, 0x3C, 0x00, 0xCD, 0x67, 0x45, 0x45, 0x10, 0x00, 0x00, 0x00);
+  CD(0x67, 0x00, 0x3C, 0x00, 0x00, 0x00, 0x01, 0x54, 0x10, 0x32, 0x98);
+  CD(0x74, 0x10, 0x85, 0x80, 0x00, 0x00, 0x4E, 0x00);
+  CD(0x98, 0x3E, 0x07);
+  cmd(0x35);        // tearing effect on
+  CD(0x36, 0x08);   // MADCTL: rotazione 0, ordine BGR
+  cmd(0x21);        // inversione on (pannello IPS)
+  cmd(0x11);        // sleep out
+}
+
+void lcd_init(uint32_t spi_hz) {
+  pinMode(LCD_DC, OUTPUT);
+  pinMode(LCD_RST, OUTPUT);
+  digitalWrite(LCD_DC, HIGH);
+
+  digitalWrite(LCD_RST, HIGH);
+  delay(10);
+  digitalWrite(LCD_RST, LOW);
+  delay(10);
+  digitalWrite(LCD_RST, HIGH);
+  delay(120);
+
+  s_spi.begin(LCD_SCLK, LCD_MISO, LCD_MOSI, LCD_CS);
+  s_spi.setHwCs(true);
+  s_cfg = SPISettings(spi_hz, MSBFIRST, SPI_MODE0);
+
+  s_spi.beginTransaction(s_cfg);
+  init_sequence();
+  s_spi.endTransaction();
+  delay(120);
+  s_spi.beginTransaction(s_cfg);
+  cmd(0x29);  // display on
+  s_spi.endTransaction();
+  delay(20);
+}
+
+static void set_window(int16_t x1, int16_t y1, int16_t x2, int16_t y2) {
+  uint8_t ca[] = {(uint8_t)(x1 >> 8), (uint8_t)x1, (uint8_t)(x2 >> 8), (uint8_t)x2};
+  uint8_t ra[] = {(uint8_t)(y1 >> 8), (uint8_t)y1, (uint8_t)(y2 >> 8), (uint8_t)y2};
+  cmd_data(0x2A, ca, 4);
+  cmd_data(0x2B, ra, 4);
+  cmd(0x2C);
+}
+
+void lcd_push(int16_t x1, int16_t y1, int16_t x2, int16_t y2, const uint16_t *px, uint32_t count) {
+  s_spi.beginTransaction(s_cfg);
+  set_window(x1, y1, x2, y2);
+  s_spi.writeBytes((const uint8_t *)px, count * 2);
+  s_spi.endTransaction();
+}
+
+void lcd_fill(uint16_t color) {
+  static uint16_t line[LCD_W];
+  uint16_t be = (color >> 8) | (color << 8);
+  for (int i = 0; i < LCD_W; i++) line[i] = be;
+  s_spi.beginTransaction(s_cfg);
+  set_window(0, 0, LCD_W - 1, LCD_H - 1);
+  for (int y = 0; y < LCD_H; y++) s_spi.writeBytes((const uint8_t *)line, sizeof(line));
+  s_spi.endTransaction();
+}
