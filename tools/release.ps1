@@ -40,8 +40,7 @@ $manifest = [ordered]@{
 }
 [IO.File]::WriteAllText("$out\manifest.json", ($manifest | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
 
-# Copia anche nella cartella del web flasher (docs\), da pubblicare con GitHub Pages
-Copy-Item "$out\*" "docs\" -Force
+# Il web flasher (GitHub Pages) prende i file dall'ultima release: workflow pages.yml
 
 Write-Host "`nFile pronti in $out"
 Get-ChildItem $out | ForEach-Object { "  {0,-22} {1,10:N0} byte" -f $_.Name, $_.Length }

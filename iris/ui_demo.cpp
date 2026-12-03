@@ -93,10 +93,6 @@ static void command(const char *c) {
     display_screenshot();
     return;
   }
-  if (!strcmp(c, "hang")) {   // prova del watchdog: interfaccia bloccata -> riavvio entro 10 s
-    Serial.println("[demo] blocco l'interfaccia");
-    for (;;) {}
-  }
   if (!strcmp(c, "tile?")) {
     Serial.printf("[demo] tile attiva %d\n", ui_active_tile());
     return;

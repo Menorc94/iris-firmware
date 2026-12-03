@@ -1,6 +1,6 @@
 # Pubblica una versione di Iris da sola: basta caricare un tag "vX.Y.Z" (uguale a FW_VERSION).
-# Compila, crea la release con iris.bin (per il pulsante Aggiorna) e aggiorna il web flasher
-# su GitHub Pages (Settings → Pages → Source: GitHub Actions).
+# Compila e crea la release con iris.bin (per il pulsante Aggiorna). Al termine parte da solo il
+# workflow Pages, che pubblica il web flasher con i file della release.
 name: Release
 
 on:
@@ -9,8 +9,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 jobs:
   build:
@@ -53,7 +51,6 @@ jobs:
              {"path":"iris-boot_app0.bin","offset":57344},
              {"path":"iris.bin","offset":65536}]}]}
           EOF
-          mkdir -p site && cp docs/index.html out/* site/
 
       - name: Crea la release (se esiste già, ad esempio fatta a mano, non tocca i suoi file)
         env:
@@ -64,16 +61,3 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" out/* --title "Iris v$VER" --notes "Iris v$VER"
           fi
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
-  pages:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v4

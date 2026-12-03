@@ -202,7 +202,7 @@ Il repository deve restare **pubblico**: gli schermi scaricano senza password.
    ```
    Compila e prepara in `release\v1.0.1\` i file `iris.bin` (per il pulsante Aggiorna) e
    i file del web flasher (`iris-bootloader.bin`, `iris-partitions.bin`,
-   `iris-boot_app0.bin`, `manifest.json`); li copia anche in `docs\`.
+   `iris-boot_app0.bin`, `manifest.json`).
 3. Apri <https://github.com/menorc94/iris-firmware/releases/new>:
    - *Choose a tag*: scrivi `v1.0.1` → *Create new tag*;
    - titolo `Iris v1.0.1`, due righe su cosa cambia;
@@ -216,9 +216,9 @@ crea anche la release da solo e il passo 3 non serve.
 
 ### Automatico con GitHub Actions (facoltativo)
 
-Il file `.github\workflows\release.yml` fa tutto da solo su GitHub: compila, crea la release
-con i file e aggiorna il web flasher. Serve però che il codice del progetto sia nel repository
-(con *git* o *GitHub Desktop*). Poi, per ogni versione:
+Il file `.github\workflows\release.yml` fa tutto da solo su GitHub: compila e crea la release
+con i file; poi `pages.yml` aggiorna il web flasher. Il codice è già nel repository; per ogni
+versione:
 
 1. cambia `FW_VERSION`, fai commit e push;
 2. crea e carica il tag uguale alla versione: `git tag v1.0.1` e `git push origin v1.0.1`.
@@ -232,17 +232,9 @@ Se il tag non è uguale a `FW_VERSION` l'Action si ferma, così non si pubblica 
 Per un amico: niente Arduino, niente driver da compilare, solo **Chrome o Edge sul computer**.
 La pagina `docs\index.html` usa **ESP Web Tools** e va pubblicata con GitHub Pages.
 
-**Preparazione (una volta):**
-
-1. Nel repository carica la cartella `docs\` con `index.html` e i file preparati da
-   `release.ps1` (*Add file → Upload files*, dentro una cartella `docs`).
-2. *Settings → Pages*: *Source* = **Deploy from a branch**, branch `main`, cartella **/docs** → *Save*.
-   (Con l'Action automatica scegli invece *Source* = **GitHub Actions**.)
-3. Dopo un minuto la pagina è su **https://menorc94.github.io/iris-firmware/**.
-
-A ogni nuova versione ricarica in `docs\` i file nuovi, così anche il web flasher installa
-l'ultima (con l'Action succede da solo).
-
+**Preparazione:** già fatta. Il workflow `.github\workflows\pages.yml` pubblica la pagina
+**https://menorc94.github.io/iris-firmware/** con `docs\index.html` e i file dell'**ultima
+release**, da solo dopo ogni release (o a mano da *Actions → Pages → Run workflow*).
 **L'amico:**
 
 1. apre https://menorc94.github.io/iris-firmware/ con Chrome o Edge sul computer;
