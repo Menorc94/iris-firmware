@@ -10,7 +10,7 @@ LV_FONT_DECLARE(font_b18);
 #define MAX_FAILED_BOOTS   3
 #define CLOCK_STABLE_MS    10000
 #define WDT_TIMEOUT_MS     10000    // interfaccia ferma per 10 s -> riavvio
-#define NET_STUCK_MS       180000   // task di rete fermo per 3 minuti -> riavvio
+#define NET_STUCK_MS       180000  // task di rete fermo per 3 minuti -> riavvio
 #define EMERGENCY_HOLD_MS  5000
 
 static volatile uint32_t s_net_alive = 0;
@@ -113,7 +113,9 @@ void safety_loop(bool on_clock) {
       Serial.println("[sicurezza] avvio riuscito");
     }
   }
-  if (s_net_alive && now - s_net_alive > NET_STUCK_MS) {
+  // Con il segno: l'altro core può aggiornare s_net_alive DOPO la lettura di "now", e senza segno la
+  // differenza diventava enorme (riavvii a caso, di solito proprio all'"avvio riuscito")
+  if (s_net_alive && (int32_t)(now - s_net_alive) > (int32_t)NET_STUCK_MS) {
     Serial.println("[sicurezza] il task di rete non risponde da 3 minuti: riavvio");
     delay(200);
     ESP.restart();   // conta come avvio non riuscito

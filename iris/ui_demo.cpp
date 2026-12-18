@@ -7,9 +7,11 @@
 //   setg S G      -> imposta i grammi dello slot S (4 = esterna)
 //   lang it|en    -> cambia lingua (come il pulsante Lingua; viene salvata)
 //   demo lang     -> pagina di scelta della lingua
+//   ota           -> controllo aggiornamenti (come il pulsante Aggiorna)
 //   demo widget   -> pagina Widget iPhone (Info -> Widget)
 #include "ui_internal.h"
 #include "display.h"
+#include "ota.h"
 #include "archive.h"
 
 static Model s_demo;
@@ -96,6 +98,10 @@ static void sim_cb(lv_timer_t *) {
 static void command(const char *c) {
   if (!strcmp(c, "shot")) {
     display_screenshot();
+    return;
+  }
+  if (!strcmp(c, "ota")) {   // come il pulsante Aggiorna, senza la finestra
+    ota_start();
     return;
   }
   if (!strcmp(c, "tile?")) {

@@ -34,6 +34,9 @@
 static volatile bool s_force = false;
 static volatile uint32_t s_last_ok = 0;
 static volatile int s_last_code = 0;
+static volatile bool s_busy = false;
+
+bool widget_busy() { return s_busy; }
 
 void widget_send_now() { s_force = true; }
 
@@ -230,7 +233,7 @@ static void widget_task(void *) {
       continue;
     }
     OtaPhase op = ota_status().phase;
-    if (WiFi.status() != WL_CONNECTED || !net_time_synced() || op == OTA_CHECKING || op == OTA_DOWNLOADING || op == OTA_DONE) continue;
+    if (WiFi.status() != WL_CONNECTED || !net_time_synced() || op == OTA_CHECKING || op == OTA_DOWNLOADING || op == OTA_DONE || ota_pause_requested()) continue;
 
     Model m;
     model_lock();
@@ -279,7 +282,14 @@ static void widget_task(void *) {
     pending = false;
     last_cycle = now;   // il prossimo giro è 5 minuti dopo questo invio
     uint32_t ra = 0;
-    int code = post(body, ra);
+    s_busy = true;
+    bool paused = ota_pause_requested();
+    int code = paused ? -101 : post(body, ra);
+    s_busy = false;
+    if (paused) {   // aggiornamento appena partito: si invia dopo
+      pending = true;
+      continue;
+    }
     s_last_code = code;
     if (code == 200) {
       last_content = content;

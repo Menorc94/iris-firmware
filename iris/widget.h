@@ -13,3 +13,4 @@ struct WidgetStatus {
   int last_code;                // ultimo codice HTTP (o <0 errore di rete), 0 = nessun tentativo
 };
 WidgetStatus widget_status();
+bool widget_busy();             // invio in corso (l'OTA aspetta: serve la memoria)

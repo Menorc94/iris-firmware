@@ -81,7 +81,7 @@ Guida utente completa: `LEGGIMI.md` (cablaggio, configurazione, uso, pubblicazio
 Verifica senza toccare lo schermo, via seriale 115200 (aprire la porta NON resetta la scheda):
 `demo <clock|print|printw|end|spool|ams|archive|confirm|new|list|info|widget|ask|lang|settings|off>`, `shot`
 (→ `tools\screenshot.ps1 -Port COM3 -Demo X -Out f.png`), `sim` (stampa simulata, rimette i
-grammi), `tile?`, `setg <slot> <grammi>`, `lang it|en` (cambia e salva la lingua). Per riavviare: impulso su RTS.
+grammi), `tile?`, `ota` (controllo aggiornamenti), `setg <slot> <grammi>`, `lang it|en` (cambia e salva la lingua). Per riavviare: impulso su RTS.
 
 ## Pubblicare una nuova versione (pulsante "Aggiorna")
 
@@ -107,8 +107,13 @@ grammi), `tile?`, `setg <slot> <grammi>`, `lang it|en` (cambia e salva la lingua
   Improv e con false → `_startInstall(true)`). Lo generano `tools\release.ps1` e `release.yml`:
   tenerli uguali.
 
-Iris confronta il tag di `releases/latest` con FW_VERSION; se più nuovo scarica `iris.bin`
+Iris legge il tag dal **redirect** di `releases/latest/download/iris.bin` (niente `api.github.com`: con la
+richiesta HTTP/1.0 la risposta da 10 KB si troncava a ~2,7 KB, errore delle versioni fino alla 1.2.1) e lo
+confronta con FW_VERSION: quindi **`iris.bin` deve esserci in ogni release**. Se più nuovo lo scarica
 (HTTPS col bundle di certificati del core, redirect seguiti) e lo scrive nello slot libero.
+Ogni passo ha 3 tentativi. Il TLS usa solo memoria **interna** (~40 KB a connessione; sotto ~75 KB liberi fallisce
+con codice -141): durante il download Bambu e il widget si fermano (`ota_pause_*`, `widget_busy()`).
+Verifica: comando seriale `ota`. Una versione già pubblicata non si modifica: si pubblica un numero nuovo.
 
 ## Anti-blocco e ripristino — da non rompere
 
@@ -120,6 +125,8 @@ Iris confronta il tag di `releases/latest` con FW_VERSION; se più nuovo scarica
   `ui_clock_visible()`, altrimenti al 3° avvio si perde la configurazione dell'utente.
 - **Watchdog**: loop interfaccia 10 s (`enableLoopWDT`), task di rete 3 min. Operazioni lunghe
   nel loop devono chiamare `esp_task_wdt_reset()` (es. la cattura schermo).
+- Tempi letti da due core: confrontare le differenze di `millis()` **con il segno** (in `safety_loop()` la
+  versione senza segno faceva riavviare Iris a caso).
 - **Ripristino di emergenza**: dito sullo schermo 5 s all'accensione → "Ripristino…".
 - **Ripristino di fabbrica**: Impostazioni → Info → tenere premuto 3 s (anello) → "Vuoi davvero
   ripristinare Iris?" No (grande) / Sì (piccolo), annullo automatico dopo 10 s. Cancella

@@ -1,4 +1,5 @@
 #include "net.h"
+#include "ota.h"
 #include "bambu_cloud.h"
 #include "bambu_mqtt.h"
 #include "config.h"
@@ -192,6 +193,15 @@ static void net_task(void *) {
     if (portal_active() && s_portal_auto && portal_idle() && settings_has_printer() &&
         WiFi.softAPgetStationNum() == 0)
       close_portal();
+
+    // Aggiornamento in corso: la memoria serve a scaricare il firmware
+    if (ota_pause_requested()) {
+      if (bambu_mqtt_connected()) bambu_mqtt_disconnect();
+      ota_pause_ack(true);
+      delay(20);
+      continue;
+    }
+    ota_pause_ack(false);
 
     if (!settings_has_printer()) {
       set_net(NET_PORTAL, T(S_NET_ACCOUNT_SETUP));

@@ -13,3 +13,7 @@ struct OtaStatus {
 void ota_start();             // controlla GitHub e, se serve, aggiorna (in un task separato)
 OtaStatus ota_status();
 void ota_loop();              // dal loop(): conferma il firmware nuovo dopo un avvio riuscito
+
+// Durante l'aggiornamento il task di rete chiude la connessione a Bambu per liberare memoria
+bool ota_pause_requested();
+void ota_pause_ack(bool paused);

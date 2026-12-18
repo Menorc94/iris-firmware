@@ -232,6 +232,9 @@ file stampati, quindi non pubblicarlo. Il *Ripristino di fabbrica* ne crea uno n
   archivio restano.
 - Se manca il Wi-Fi o il download si interrompe: *"Aggiornamento non riuscito"*. Il firmware
   attuale non viene toccato.
+- **Versioni fino alla 1.2.1:** il controllo può fallire con *"Aggiornamento non riuscito"* anche se è tutto a
+  posto (errore corretto dalla 1.2.2). Riprova più volte, anche dopo aver spento e riacceso Iris. Se
+  non basta c'è il web flasher, che però cancella anche Wi-Fi, grammi e archivio.
 
 Come funziona: la memoria ha due spazi per il firmware (app0 e app1). Il nuovo viene scritto in
 quello libero e diventa attivo solo se il file è arrivato intero e corretto. Al primo avvio il
