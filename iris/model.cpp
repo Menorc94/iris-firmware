@@ -61,6 +61,17 @@ void model_save_slots() {
   s_unsaved = 0;
 }
 
+void model_set_last(const LastPrint &l) {
+  model_lock();
+  s_m.last = l;
+  Preferences p;
+  p.begin("spool", false);
+  p.putBytes("last", &s_m.last, sizeof(s_m.last));
+  p.end();
+  model_touch();
+  model_unlock();
+}
+
 void model_init() {
   s_mx = xSemaphoreCreateRecursiveMutex();
   s_events = xQueueCreate(16, sizeof(UiEvent));
@@ -85,6 +96,8 @@ void model_init() {
   // Versioni precedenti: 'initial' era il peso inserito (399 g -> anello pieno). Ora è la capacità nominale.
   bool migrate = p.getUChar("capv", 0) < 1;
   if (p.getBytes("job", &s_job, sizeof(s_job)) != sizeof(s_job)) memset(&s_job, 0, sizeof(s_job));
+  if (p.getBytes("last", &s_m.last, sizeof(s_m.last)) != sizeof(s_m.last)) s_m.last = LastPrint();
+  s_m.last.file[sizeof(s_m.last.file) - 1] = 0;
   p.end();
   if (migrate) {
     for (Slot &s : s_m.slot)
@@ -207,6 +220,16 @@ void model_print_state_changed(PrintState old_state, PrintState st) {
       model_update_print_progress();
     }
     Serial.printf("[stampa] fine (%s)\n", st == PS_FINISH ? "completata" : "interrotta");
+    LastPrint l;
+    strlcpy(l.file, p.file, sizeof(l.file));
+    if (s_job.have_weights) {
+      l.grams = 0;
+      for (float g : s_job.applied) l.grams += g;
+    }
+    // Finita mentre Iris era spenta: l'ora vera non si sa
+    l.end = was_running ? (uint32_t)time(nullptr) : 0;
+    l.ok = st == PS_FINISH;
+    model_set_last(l);
     s_job.active = false;
     if (was_running) model_push_event(EV_PRINT_ENDED, st == PS_FINISH ? 1 : 0);
     model_save_slots();

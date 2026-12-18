@@ -196,10 +196,12 @@ fila) Iris aspetta e riprova. Se l'invio non riesce riprova al giro successivo, 
 **Cosa invia** (meno di 2 KB; i valori sono un esempio):
 
 ```json
-{"v":"1.2.0","t":1797618055,"ams":false,"active":"ext",
+{"v":"1.2.1","t":1797618055,"ams":false,"active":"ext",
  "spools":[{"slot":"ext","type":"PLA","color":"#FFFFFF","name":"bianco","grams":742}],
  "print":{"state":"printing","name":"vaso.3mf","pct":45,"left_min":83,"layer":90,"layers":200,"nozzle":220,"bed":65},
- "room":{"temp":21.4,"hum":48}}
+ "room":{"temp":21.4,"hum":48},
+ "last":{"name":"gancio.3mf","grams":23.4,"end":1797610200,"ok":true},
+ "archive_n":1,"archive":[{"type":"PETG","color":"#000000","name":"nero","grams":310}]}
 ```
 
 | Campo | Significato |
@@ -209,10 +211,12 @@ fila) Iris aspetta e riprova. Se l'invio non riesce riprova al giro successivo, 
 | `spools` | bobine presenti; `grams` è `null` se non li hai ancora impostati |
 | `print.state` | `idle`, `printing`, `paused`, `finished`, `error` |
 | `room` | sensore della stanza, `null` se non c'è |
+| `last` | ultima stampa finita: nome, grammi usati (`null` se il peso non è noto), `end` = ora Unix di fine (`null` se è finita mentre Iris era spenta), `ok` = `false` se interrotta. `null` finché non ne finisce una |
+| `archive`, `archive_n` | bobine in archivio, dalla più recente; `archive_n` è il totale. Con un archivio lungo la lista si ferma alle più recenti, per restare sotto i 2 KB |
 
 Non contiene password, account, numeri di serie, nome del Wi-Fi o indirizzi IP. I canali ntfy.sh
-però sono pubblici: **chi conosce il nome del canale può leggere questi dati**, compreso il nome del
-file in stampa, quindi non pubblicarlo. Il *Ripristino di fabbrica* ne crea uno nuovo.
+però sono pubblici: **chi conosce il nome del canale può leggere questi dati**, compresi i nomi dei
+file stampati, quindi non pubblicarlo. Il *Ripristino di fabbrica* ne crea uno nuovo.
 
 ---
 

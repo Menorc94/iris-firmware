@@ -6,12 +6,13 @@
 // 10 minuti. ntfy.sh gratuito accetta 250 messaggi al giorno: uno ogni 5 minuti fisso sarebbero
 // 288, così invece una giornata senza stampe ne usa circa 150. Se l'invio non riesce si riprova al giro successivo.
 //
-// Niente dati privati: solo versione, ora, bobine, stampa e sensore. Mai account, password,
+// Niente dati privati: solo versione, ora, bobine, archivio, stampe e sensore. Mai account, password,
 // token, numero di serie, nome della rete o indirizzi IP.
 //
 // Gira in un task suo (core 0, priorità bassa): l'interfaccia (core 1) e il task di rete non
 // aspettano mai ntfy.sh. Timeout brevi (connessione 5 s, TLS 8 s, risposta 6 s).
 #include "widget.h"
+#include "archive.h"
 #include "config.h"
 #include "model.h"
 #include "ota.h"
@@ -23,6 +24,7 @@
 #include <WiFi.h>
 #include <time.h>
 
+#define W_MAX_BYTES     2000             // JSON sempre sotto i 2 KB: l'archivio lungo si accorcia
 #define W_PERIOD_MS     (5 * 60000UL)    // giro normale
 #define W_IDLE_MS       (10 * 60000UL)   // senza stampe e senza cambiamenti
 #define W_DEBOUNCE_MS   3000UL           // dopo un evento (più cambiamenti insieme = un invio)
@@ -71,6 +73,28 @@ static bool relevant(const Model &m, int i) {
   return (m.ams_present ? i < 4 : i == SLOT_EXT) && m.slot[i].present;
 }
 
+// Copia un nome togliendo in fondo una lettera accentata tagliata a metà: con UTF-8 non valido
+// ntfy.sh trasforma il messaggio in un allegato e il widget non lo legge più.
+static String clean_name(const char *s) {
+  size_t n = strlen(s), i = n;
+  while (i > 0 && n - i < 3 && ((uint8_t)s[i - 1] & 0xC0) == 0x80) i--;   // byte di continuazione
+  if (i > 0) {
+    uint8_t b = s[i - 1];
+    size_t need = b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 1;
+    if (need > 1 && n - (i - 1) < need) n = i - 1;
+  }
+  String r;
+  r.concat(s, n);
+  return r;
+}
+
+static void put_color(JsonObject o, uint32_t rgb) {
+  char c[8];
+  snprintf(c, sizeof(c), "#%06lX", (unsigned long)(rgb & 0xFFFFFF));
+  o["color"] = String(c);   // String: copia sicura, il buffer è temporaneo
+  o["name"] = color_name(rgb);
+}
+
 // volatile = false: senza ora e sensore, per capire se è cambiato qualcosa di importante
 static void build(const Model &m, JsonDocument &d, bool with_volatile) {
   d["v"] = FW_VERSION;
@@ -86,11 +110,8 @@ static void build(const Model &m, JsonDocument &d, bool with_volatile) {
     const Slot &s = m.slot[i];
     JsonObject o = sp.add<JsonObject>();
     o["slot"] = slot_id(i);
-    o["type"] = s.type;
-    char c[8];
-    snprintf(c, sizeof(c), "#%06lX", (unsigned long)(s.color & 0xFFFFFF));
-    o["color"] = c;
-    o["name"] = color_name(s.color);
+    o["type"] = String(s.type);
+    put_color(o, s.color);
     if (s.known) o["grams"] = (int)lroundf(s.grams);
     else o["grams"] = nullptr;
   }
@@ -99,7 +120,7 @@ static void build(const Model &m, JsonDocument &d, bool with_volatile) {
   const PrintInfo &pi = m.print;
   const char *st = state_str(m);
   p["state"] = st;
-  p["name"] = strcmp(st, "idle") ? pi.file : "";
+  p["name"] = strcmp(st, "idle") ? clean_name(pi.file) : String();
   p["pct"] = pi.percent;
   p["left_min"] = pi.remaining_min;
   p["layer"] = pi.layer;
@@ -114,6 +135,36 @@ static void build(const Model &m, JsonDocument &d, bool with_volatile) {
       else r["hum"] = nullptr;
     } else {
       d["room"] = nullptr;
+    }
+  }
+
+  // Ultima stampa finita (o interrotta: ok = false)
+  if (m.last.file[0]) {
+    JsonObject l = d["last"].to<JsonObject>();
+    l["name"] = clean_name(m.last.file);
+    if (m.last.grams >= 0) l["grams"] = roundf(m.last.grams * 10) / 10.0;
+    else l["grams"] = nullptr;
+    if (m.last.end) l["end"] = m.last.end;
+    else l["end"] = nullptr;
+    l["ok"] = m.last.ok;
+  } else {
+    d["last"] = nullptr;
+  }
+
+  // Archivio, per ultimo: le bobine più recenti prima, finché il JSON resta sotto i 2 KB
+  int n = archive_count();
+  d["archive_n"] = n;   // totale, anche se la lista è accorciata
+  JsonArray ar = d["archive"].to<JsonArray>();
+  for (int i = n - 1; i >= 0; i--) {
+    ArchEntry e;
+    if (!archive_get(i, e)) continue;
+    JsonObject o = ar.add<JsonObject>();
+    o["type"] = String(e.type);
+    put_color(o, e.color);
+    o["grams"] = (int)lroundf(e.grams);
+    if (measureJson(d) > W_MAX_BYTES) {
+      ar.remove(ar.size() - 1);
+      break;
     }
   }
 }

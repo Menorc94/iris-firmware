@@ -28,6 +28,14 @@ struct PrintInfo {
   float job_weight = -1;     // grammi stimati del file (-1 = sconosciuto)
 };
 
+// Ultima stampa finita (salvata in NVS, resta dopo un riavvio)
+struct LastPrint {
+  char file[64] = "";        // vuoto = nessuna
+  float grams = -1;          // grammi usati davvero (-1 = peso sconosciuto)
+  uint32_t end = 0;          // ora Unix di fine (0 = finita mentre Iris era spenta)
+  bool ok = false;           // true completata, false interrotta
+};
+
 enum NetState { NET_OFF, NET_WIFI_CONNECTING, NET_PORTAL, NET_LOGIN, NET_MQTT_CONNECTING, NET_ONLINE, NET_ERROR };
 
 struct Model {
@@ -35,6 +43,7 @@ struct Model {
   bool ams_present = false;
   int active_slot = -1;      // slot in uso (-1 = nessuno)
   PrintInfo print;
+  LastPrint last;
   bool have_printer_data = false;
 
   float temp = NAN, hum = NAN, pressure = NAN;   // sensore stanza
@@ -89,4 +98,5 @@ const char *color_name(uint32_t rgb);
 // Capacità nominale da usare quando non è nota: 1000 g, o la prima taglia che contiene i grammi
 float spool_capacity_for(float grams);
 
+void model_set_last(const LastPrint &l);   // cambia e salva l'ultima stampa finita
 void model_save_slots();   // salva su NVS (lock già preso)

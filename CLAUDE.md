@@ -57,9 +57,13 @@ Guida utente completa: `LEGGIMI.md` (cablaggio, configurazione, uso, pubblicazio
   (primo avvio, aggiornamento da versioni vecchie, dopo un ripristino).
 - Tempi: evento (stampa, bobina) dopo 3 s; 5 min in stampa o se è cambiato qualcosa; 10 min a riposo.
   Non scendere a 5 min fissi: sono 288 al giorno e ntfy.sh gratuito ne accetta **250**.
+- `last` (ultima stampa, `model_set_last()`, NVS `spool/last`) e `archive` (dalla più recente, tagliato
+  a `W_MAX_BYTES`; `archive_n` = totale).
 - JSON < 2 KB, formato descritto in `LEGGIMI.md`: il widget sul telefono dipende dai nomi dei campi,
   non cambiarli. **Mai** dati privati (account, seriale, SSID, IP). Il canale è un segreto
   dell'utente: non scriverlo nel repository.
+- ArduinoJson: i buffer `char x[N]` temporanei vanno assegnati con `String(x)`, altrimenti resta solo
+  il puntatore. I nomi file passano da `clean_name()` (UTF-8 tagliato → ntfy ne fa un allegato).
 - Non deve mai bloccare interfaccia o rete: timeout brevi, nessun invio durante l'OTA.
 
 ## Compilare e caricare

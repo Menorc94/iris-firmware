@@ -24,7 +24,7 @@
 #define CFG_ARCHIVE_MAX        40      // bobine massime in archivio
 #define CFG_AMS_NAME           "AMS Lite"   // nome mostrato in cima alla schermata AMS
 // Versione del firmware: per pubblicarne una nuova vedi LEGGIMI, "Pubblicare un aggiornamento"
-#define FW_VERSION             "1.2.0"
+#define FW_VERSION             "1.2.1"
 #define CFG_OTA_REPO           "menorc94/iris-firmware"   // repository GitHub delle release
 
 // --- Schermo

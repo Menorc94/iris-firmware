@@ -88,7 +88,7 @@ static void h_state() {
     o["type"] = String(s.type) + " " + color_name(s.color);
     char c[8];
     snprintf(c, sizeof(c), "%06lX", (unsigned long)(s.color & 0xFFFFFF));
-    o["color"] = c;
+    o["color"] = String(c);   // copia: il buffer è temporaneo
     o["known"] = s.known;
     o["grams"] = s.grams;
     o["active"] = m.active_slot == i;

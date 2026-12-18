@@ -295,5 +295,5 @@ W(st_channel, "Canale ntfy.sh", "ntfy.sh channel")
 W(st_last_sent, "Ultimo invio", "Last sent")
 W(st_never, "mai", "never")
 W(st_failed, "non riuscito", "failed")
-W(st_widget_note, "Iris manda il suo stato a ntfy.sh ogni 5 minuti durante la stampa (ogni 10 a riposo) e quando una stampa inizia, finisce o cambia la bobina. Niente dati privati: solo bobine, stampa e stanza. Chi conosce il canale può leggerlo.",
-  "Iris sends its status to ntfy.sh every 5 minutes while printing (every 10 when idle) and when a print starts, ends or the spool changes. No private data: only spools, print and room. Anyone who knows the channel can read it.")
+W(st_widget_note, "Iris manda il suo stato a ntfy.sh ogni 5 minuti durante la stampa (ogni 10 a riposo) e quando una stampa inizia, finisce o cambia la bobina. Niente dati privati: solo bobine, archivio, stampe e stanza. Chi conosce il canale può leggerlo.",
+  "Iris sends its status to ntfy.sh every 5 minutes while printing (every 10 when idle) and when a print starts, ends or the spool changes. No private data: only spools, archive, prints and room. Anyone who knows the channel can read it.")

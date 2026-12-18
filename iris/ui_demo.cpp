@@ -63,6 +63,7 @@ static void print_demo(uint32_t rgb) {
 static lv_timer_t *s_sim = nullptr;
 static int s_sim_t = 0;
 static float s_sim_grams[SLOT_COUNT];
+static LastPrint s_sim_last;
 
 static void sim_set(PrintState st, int pct) {
   model_lock();
@@ -85,6 +86,7 @@ static void sim_cb(lv_timer_t *) {
   if (s_sim_t >= 125) {
     for (int i = 0; i < SLOT_COUNT; i++)
       if (model().slot[i].known) model_correct_grams(i, s_sim_grams[i]);
+    model_set_last(s_sim_last);
     lv_timer_delete(s_sim);
     s_sim = nullptr;
     Serial.println("[demo] sim finita");
@@ -103,8 +105,10 @@ static void command(const char *c) {
   if (!strcmp(c, "sim")) {
     s_active = false;
     s_sim_t = 0;
-    if (!s_sim)
+    if (!s_sim) {
       for (int i = 0; i < SLOT_COUNT; i++) s_sim_grams[i] = model().slot[i].grams;
+      s_sim_last = model().last;
+    }
     if (!s_sim) s_sim = lv_timer_create(sim_cb, 1000, nullptr);
     Serial.println("[demo] sim stampa: parte, finisce dopo 4 s");
     return;
