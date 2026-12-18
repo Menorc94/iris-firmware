@@ -55,6 +55,8 @@ Guida utente completa: `LEGGIMI.md` (cablaggio, configurazione, uso, pubblicazio
   default** (`Settings.widget`); si accende da Info → riga Widget o da iris.local (`POST /api/widget`).
 - Canale `Settings.ntfy_topic` = `iris-` + 20 caratteri casuali, creato in `settings_load()` se manca
   (primo avvio, aggiornamento da versioni vecchie, dopo un ripristino).
+- Pagina Widget dello schermo: il QR contiene **solo** il nome del canale (25 caratteri = 25x25 moduli,
+  75 px = 3 px a modulo: non rimpicciolirlo, la fotocamera non lo leggerebbe).
 - Tempi: evento (stampa, bobina) dopo 3 s; 5 min in stampa o se è cambiato qualcosa; 10 min a riposo.
   Non scendere a 5 min fissi: sono 288 al giorno e ntfy.sh gratuito ne accetta **250**.
 - `last` (ultima stampa, `model_set_last()`, NVS `spool/last`) e `archive` (dalla più recente, tagliato

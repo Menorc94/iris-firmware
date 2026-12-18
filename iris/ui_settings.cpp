@@ -331,8 +331,8 @@ static lv_obj_t *info_row(lv_obj_t *p, int y, const char *key, const char *val) 
 
 // ------------------------------------------------------------------ Widget iPhone (ntfy.sh)
 // Pagina aperta toccando la riga "Widget" in Info: interruttore acceso/spento (spento di
-// default), canale su due righe per copiarlo comodamente, esito dell'ultimo invio.
-static lv_obj_t *s_wg_pg = nullptr, *s_wg_sw, *s_wg_state, *s_wg_last;
+// default) con l'esito dell'ultimo invio, canale su due righe e QR con solo il nome del canale.
+static lv_obj_t *s_wg_pg = nullptr, *s_wg_sw, *s_wg_state;
 static lv_timer_t *s_wg_timer = nullptr;
 
 static void widget_close() {
@@ -349,21 +349,21 @@ static void widget_tick(lv_timer_t *) {
     if (st.enabled) lv_obj_add_state(s_wg_sw, LV_STATE_CHECKED);
     else lv_obj_remove_state(s_wg_sw, LV_STATE_CHECKED);
   }
-  lv_label_set_text(s_wg_state, T(st.enabled ? S_WIDGET_ON : S_WIDGET_OFF));
-  lv_obj_set_style_text_color(s_wg_state, st.enabled ? COL_OK : COL_DIM, 0);
+  bool failed = st.enabled && st.last_code && st.last_code != 200;
+  lv_obj_set_style_text_color(s_wg_state, !st.enabled ? COL_DIM : failed ? COL_RED : COL_OK, 0);
   if (!st.enabled) {
-    lv_label_set_text(s_wg_last, "");
-  } else if (st.last_code && st.last_code != 200) {
-    lv_label_set_text(s_wg_last, T(S_WIDGET_FAILED));
+    lv_label_set_text(s_wg_state, T(S_WIDGET_OFF));
+  } else if (failed) {
+    lv_label_set_text(s_wg_state, T(S_WIDGET_FAILED));
   } else if (st.last_ok) {
     time_t t = st.last_ok;
     struct tm tm;
     localtime_r(&t, &tm);
     char hm[8];
     strftime(hm, sizeof(hm), "%H:%M", &tm);
-    lv_label_set_text_fmt(s_wg_last, T(S_WIDGET_SENT_FMT), hm);
+    lv_label_set_text_fmt(s_wg_state, T(S_WIDGET_SENT_FMT), hm);
   } else {
-    lv_label_set_text(s_wg_last, T(S_WIDGET_NOT_YET));
+    lv_label_set_text(s_wg_state, T(S_WIDGET_ON));
   }
 }
 
@@ -376,39 +376,53 @@ static void widget_sw_cb(lv_event_t *e) {
 static void widget_page_cb(lv_event_t *) {
   if (s_wg_pg) return;
   s_wg_pg = page(lv_layer_top());
-  lv_obj_t *t = ui_label(s_wg_pg, &font_b18, COL_TEXT, T(S_WIDGET));
-  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 32);
+  lv_obj_t *t = ui_label(s_wg_pg, &font_b15, COL_TEXT, T(S_WIDGET));
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 20);
 
-  // Interruttore + "Acceso"/"Spento"
-  s_wg_sw = lv_switch_create(s_wg_pg);
-  lv_obj_set_size(s_wg_sw, 50, 26);
-  lv_obj_align(s_wg_sw, LV_ALIGN_TOP_MID, -32, 66);
+  // Interruttore + "Spento" / "Acceso" / "Inviato 19:30", centrati insieme
+  lv_obj_t *row = lv_obj_create(s_wg_pg);
+  lv_obj_remove_style_all(row);
+  lv_obj_set_size(row, LV_SIZE_CONTENT, 24);
+  lv_obj_align(row, LV_ALIGN_TOP_MID, 0, 40);
+  lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(row, 8, 0);
+  lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_add_flag(row, LV_OBJ_FLAG_OVERFLOW_VISIBLE);   // area di tocco più grande dell'interruttore
+  s_wg_sw = lv_switch_create(row);
+  lv_obj_set_size(s_wg_sw, 42, 22);
   lv_obj_set_style_bg_color(s_wg_sw, COL_TRACK, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(s_wg_sw, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_bg_color(s_wg_sw, COL_GREEN, LV_PART_INDICATOR | LV_STATE_CHECKED);
   lv_obj_set_style_bg_opa(s_wg_sw, LV_OPA_COVER, LV_PART_INDICATOR | LV_STATE_CHECKED);
   lv_obj_set_style_bg_color(s_wg_sw, COL_TEXT, LV_PART_KNOB);
   lv_obj_set_style_bg_opa(s_wg_sw, LV_OPA_COVER, LV_PART_KNOB);
-  lv_obj_set_ext_click_area(s_wg_sw, 10);
+  lv_obj_set_ext_click_area(s_wg_sw, 12);
   if (settings().widget) lv_obj_add_state(s_wg_sw, LV_STATE_CHECKED);
   lv_obj_add_event_cb(s_wg_sw, widget_sw_cb, LV_EVENT_VALUE_CHANGED, nullptr);
-  s_wg_state = ui_label(s_wg_pg, &font_b15, COL_DIM, "");
-  lv_obj_align(s_wg_state, LV_ALIGN_TOP_MID, 30, 69);
+  s_wg_state = ui_label(row, &font_r14, COL_DIM, "");
 
-  lv_obj_t *k = ui_label(s_wg_pg, &font_r14, COL_DIM, T(S_WIDGET_CHANNEL));
-  lv_obj_align(k, LV_ALIGN_TOP_MID, 0, 104);
-  // "iris-" + 20 caratteri: su due righe (15 + 10) per leggerlo bene
+  // "iris-" + 20 caratteri: su due righe (13 + 12) per leggerlo bene
   const String &ch = settings().ntfy_topic;
-  String two = ch.length() > 15 ? ch.substring(0, 15) + "\n" + ch.substring(15) : ch;
-  lv_obj_t *c = ui_label(s_wg_pg, &font_b15, COL_CYAN, two.c_str());
+  String two = ch.length() > 13 ? ch.substring(0, 13) + "\n" + ch.substring(13) : ch;
+  lv_obj_t *c = ui_label(s_wg_pg, &font_r14, COL_CYAN, two.c_str());
   lv_obj_set_style_text_align(c, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 122);
+  lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 65);
 
-  s_wg_last = ui_label(s_wg_pg, &font_r14, COL_DIM, "");
-  lv_obj_align(s_wg_last, LV_ALIGN_TOP_MID, 0, 166);
+  // QR con SOLO il nome del canale, da copiare col telefono. 25 caratteri = 25x25 quadratini:
+  // 75 px fanno 3 px esatti l'uno, come i QR della configurazione. Bordo bianco per la lettura.
+  lv_obj_t *box = ui_box(s_wg_pg, 89, 89, lv_color_white(), LV_OPA_COVER);
+  lv_obj_align(box, LV_ALIGN_TOP_MID, 0, 101);
+  lv_obj_set_style_radius(box, 4, 0);
+  lv_obj_t *qr = lv_qrcode_create(box);
+  lv_qrcode_set_size(qr, 75);
+  lv_qrcode_set_dark_color(qr, lv_color_black());
+  lv_qrcode_set_light_color(qr, lv_color_white());
+  lv_obj_center(qr);
+  lv_qrcode_update(qr, ch.c_str(), ch.length());
 
-  lv_obj_t *ok = ui_button(s_wg_pg, T(S_CLOSE), COL_GREEN, 84, 28);
-  lv_obj_align(ok, LV_ALIGN_TOP_MID, 0, 190);
+  lv_obj_t *ok = ui_button(s_wg_pg, T(S_CLOSE), COL_GREEN, 84, 26);
+  lv_obj_align(ok, LV_ALIGN_TOP_MID, 0, 194);
   lv_obj_add_event_cb(ok, widget_close_cb, LV_EVENT_CLICKED, nullptr);
 
   widget_tick(nullptr);

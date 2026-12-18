@@ -180,8 +180,9 @@ widget sul telefono (per esempio con l'app Scriptable) può leggerlo anche fuori
 
 1. **Accendilo** da *Impostazioni → Info*, toccando la riga **Widget**, oppure dalla scheda
    *Widget iPhone* di **http://iris.local**.
-2. **Copia il canale**, per esempio `iris-` seguito da 20 caratteri casuali: è scritto nella stessa
-   pagina (da iris.local si seleziona con un tocco).
+2. **Copia il canale**: `iris-` seguito da 20 caratteri casuali. Nella pagina *Widget* dello schermo
+   c'è un **QR** che contiene solo il nome: inquadralo con la fotocamera del telefono e copia il testo.
+   Da iris.local si seleziona con un tocco.
 3. **Controlla** che arrivi qualcosa:
    ```
    curl "https://ntfy.sh/<canale>/json?poll=1&since=latest"
