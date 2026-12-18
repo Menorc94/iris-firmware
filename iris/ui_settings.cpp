@@ -6,6 +6,8 @@
 #include "net.h"
 #include "ota.h"
 #include "settings.h"
+#include "widget.h"
+#include <time.h>
 
 enum { T_WIFI, T_PRINTER, T_SENSOR, T_LIGHT };
 static lv_obj_t *s_dot[4], *s_light_lbl;
@@ -327,15 +329,106 @@ static lv_obj_t *info_row(lv_obj_t *p, int y, const char *key, const char *val) 
   return l;
 }
 
+// ------------------------------------------------------------------ Widget iPhone (ntfy.sh)
+// Pagina aperta toccando la riga "Widget" in Info: interruttore acceso/spento (spento di
+// default), canale su due righe per copiarlo comodamente, esito dell'ultimo invio.
+static lv_obj_t *s_wg_pg = nullptr, *s_wg_sw, *s_wg_state, *s_wg_last;
+static lv_timer_t *s_wg_timer = nullptr;
+
+static void widget_close() {
+  if (s_wg_timer) lv_timer_delete(s_wg_timer);
+  s_wg_timer = nullptr;
+  if (s_wg_pg) lv_obj_delete_async(s_wg_pg);
+  s_wg_pg = nullptr;
+}
+static void widget_close_cb(lv_event_t *) { widget_close(); }
+
+static void widget_tick(lv_timer_t *) {
+  WidgetStatus st = widget_status();
+  if (st.enabled != lv_obj_has_state(s_wg_sw, LV_STATE_CHECKED)) {   // cambiato da iris.local
+    if (st.enabled) lv_obj_add_state(s_wg_sw, LV_STATE_CHECKED);
+    else lv_obj_remove_state(s_wg_sw, LV_STATE_CHECKED);
+  }
+  lv_label_set_text(s_wg_state, T(st.enabled ? S_WIDGET_ON : S_WIDGET_OFF));
+  lv_obj_set_style_text_color(s_wg_state, st.enabled ? COL_OK : COL_DIM, 0);
+  if (!st.enabled) {
+    lv_label_set_text(s_wg_last, "");
+  } else if (st.last_code && st.last_code != 200) {
+    lv_label_set_text(s_wg_last, T(S_WIDGET_FAILED));
+  } else if (st.last_ok) {
+    time_t t = st.last_ok;
+    struct tm tm;
+    localtime_r(&t, &tm);
+    char hm[8];
+    strftime(hm, sizeof(hm), "%H:%M", &tm);
+    lv_label_set_text_fmt(s_wg_last, T(S_WIDGET_SENT_FMT), hm);
+  } else {
+    lv_label_set_text(s_wg_last, T(S_WIDGET_NOT_YET));
+  }
+}
+
+static void widget_sw_cb(lv_event_t *e) {
+  lv_obj_t *sw = (lv_obj_t *)lv_event_get_target(e);
+  widget_set_enabled(lv_obj_has_state(sw, LV_STATE_CHECKED));
+  widget_tick(nullptr);
+}
+
+static void widget_page_cb(lv_event_t *) {
+  if (s_wg_pg) return;
+  s_wg_pg = page(lv_layer_top());
+  lv_obj_t *t = ui_label(s_wg_pg, &font_b18, COL_TEXT, T(S_WIDGET));
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 32);
+
+  // Interruttore + "Acceso"/"Spento"
+  s_wg_sw = lv_switch_create(s_wg_pg);
+  lv_obj_set_size(s_wg_sw, 50, 26);
+  lv_obj_align(s_wg_sw, LV_ALIGN_TOP_MID, -32, 66);
+  lv_obj_set_style_bg_color(s_wg_sw, COL_TRACK, LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(s_wg_sw, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(s_wg_sw, COL_GREEN, LV_PART_INDICATOR | LV_STATE_CHECKED);
+  lv_obj_set_style_bg_opa(s_wg_sw, LV_OPA_COVER, LV_PART_INDICATOR | LV_STATE_CHECKED);
+  lv_obj_set_style_bg_color(s_wg_sw, COL_TEXT, LV_PART_KNOB);
+  lv_obj_set_style_bg_opa(s_wg_sw, LV_OPA_COVER, LV_PART_KNOB);
+  lv_obj_set_ext_click_area(s_wg_sw, 10);
+  if (settings().widget) lv_obj_add_state(s_wg_sw, LV_STATE_CHECKED);
+  lv_obj_add_event_cb(s_wg_sw, widget_sw_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+  s_wg_state = ui_label(s_wg_pg, &font_b15, COL_DIM, "");
+  lv_obj_align(s_wg_state, LV_ALIGN_TOP_MID, 30, 69);
+
+  lv_obj_t *k = ui_label(s_wg_pg, &font_r14, COL_DIM, T(S_WIDGET_CHANNEL));
+  lv_obj_align(k, LV_ALIGN_TOP_MID, 0, 104);
+  // "iris-" + 20 caratteri: su due righe (15 + 10) per leggerlo bene
+  const String &ch = settings().ntfy_topic;
+  String two = ch.length() > 15 ? ch.substring(0, 15) + "\n" + ch.substring(15) : ch;
+  lv_obj_t *c = ui_label(s_wg_pg, &font_b15, COL_CYAN, two.c_str());
+  lv_obj_set_style_text_align(c, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 122);
+
+  s_wg_last = ui_label(s_wg_pg, &font_r14, COL_DIM, "");
+  lv_obj_align(s_wg_last, LV_ALIGN_TOP_MID, 0, 166);
+
+  lv_obj_t *ok = ui_button(s_wg_pg, T(S_CLOSE), COL_GREEN, 84, 28);
+  lv_obj_align(ok, LV_ALIGN_TOP_MID, 0, 190);
+  lv_obj_add_event_cb(ok, widget_close_cb, LV_EVENT_CLICKED, nullptr);
+
+  widget_tick(nullptr);
+  s_wg_timer = lv_timer_create(widget_tick, 1000, nullptr);
+}
+
 static void info_cb(lv_event_t *) {
   if (s_info_pg || dlg_open()) return;
   s_info_pg = page(lv_layer_top());
   lv_obj_t *t = ui_label(s_info_pg, &font_b18, COL_TEXT, T(S_INFO));
-  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 24);
-  info_row(s_info_pg, 52, T(S_VERSION), "v" FW_VERSION);
-  info_row(s_info_pg, 71, T(S_ADDRESS), "iris.local");
-  info_row(s_info_pg, 90, T(S_WIFI), s_m.wifi_ssid[0] ? s_m.wifi_ssid : "--");
-  info_row(s_info_pg, 109, T(S_IP), s_m.ip[0] ? s_m.ip : T(S_NOT_CONNECTED_LC));
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 20);
+  info_row(s_info_pg, 46, T(S_VERSION), "v" FW_VERSION);
+  info_row(s_info_pg, 63, T(S_ADDRESS), "iris.local");
+  info_row(s_info_pg, 80, T(S_WIFI), s_m.wifi_ssid[0] ? s_m.wifi_ssid : "--");
+  info_row(s_info_pg, 97, T(S_IP), s_m.ip[0] ? s_m.ip : T(S_NOT_CONNECTED_LC));
+  // Canale del widget iPhone (scorre se lungo); toccandolo si apre la pagina con l'interruttore
+  lv_obj_t *wg = info_row(s_info_pg, 114, T(S_WIDGET_ROW), settings().ntfy_topic.c_str());
+  lv_obj_add_flag(wg, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_ext_click_area(wg, 3);
+  lv_obj_add_event_cb(wg, widget_page_cb, LV_EVENT_CLICKED, nullptr);
 
   lv_obj_t *ok = ui_button(s_info_pg, T(S_CLOSE), COL_GREEN, 84, 28);
   lv_obj_align(ok, LV_ALIGN_TOP_MID, 0, 134);
@@ -366,8 +459,13 @@ static void info_cb(lv_event_t *) {
 // Per le catture di prova (demo)
 void ui_settings_show_info() { info_cb(nullptr); }
 void ui_settings_show_ask() { ask_show(); }
+void ui_settings_show_widget() {
+  info_cb(nullptr);
+  widget_page_cb(nullptr);
+}
 void ui_settings_close_pages() {
   ask_close();
+  widget_close();
   if (s_info_pg) info_close_cb(nullptr);
   if (s_bright) bright_close_cb(nullptr);
   lang_close();

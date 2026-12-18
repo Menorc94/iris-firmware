@@ -21,6 +21,7 @@
 #include "settings.h"
 #include "i18n.h"
 #include "ui.h"
+#include "widget.h"
 
 // Finché NTP non risponde, parte dall'ora di compilazione
 static void set_time_from_build() {
@@ -57,6 +58,7 @@ void setup() {
   ui_init(!settings_has_wifi());   // primo avvio (o dopo un reset): animazione di benvenuto
   sensor_init();
   net_start();
+  widget_start();     // widget iPhone (ntfy.sh): non invia niente finché non si accende
   safety_start_watchdog();
 }
 

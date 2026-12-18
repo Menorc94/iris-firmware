@@ -24,6 +24,7 @@ static void on_time_sync(struct timeval *) {
 
 void net_request_portal(bool on) { s_req_portal = on ? 1 : 0; }
 void net_request_reset() { s_req_reset = true; }
+bool net_time_synced() { return s_time_synced; }
 
 static void set_net(NetState st, const char *msg) {
   model_lock();

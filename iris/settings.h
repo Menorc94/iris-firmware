@@ -11,6 +11,8 @@ struct Settings {
   String serial, printer_name;
   uint8_t brightness = 255;
   String lang;                // "it" / "en"; vuota = non ancora scelta (italiano)
+  String ntfy_topic;          // canale ntfy.sh del widget iPhone: "iris-" + 20 caratteri casuali
+  bool widget = false;        // invio dello stato a ntfy.sh (spento di default)
 };
 
 Settings &settings();
@@ -20,7 +22,8 @@ void settings_save();
 void settings_save_brightness(uint8_t b);
 void settings_save_token(const String &token, const String &uid);
 void settings_clear_token();
-void settings_reset();        // cancella Wi-Fi, account e stampante
+void settings_save_widget(bool on);
+void settings_reset();        // cancella Wi-Fi, account e stampante (e il canale del widget)
 
 bool settings_has_wifi();
 bool settings_has_printer();  // account + stampante scelti

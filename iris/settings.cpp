@@ -12,6 +12,8 @@
 #include <Preferences.h>
 #include <esp_rom_crc.h>
 #include <time.h>
+#include <bootloader_random.h>
+#include <esp_random.h>
 
 static Settings s_cfg;
 static SemaphoreHandle_t s_mx = xSemaphoreCreateMutex();
@@ -40,6 +42,8 @@ static void to_json(const Settings &s, JsonDocument &d) {
   d["pname"] = s.printer_name;
   d["bright"] = s.brightness;
   d["lang"] = s.lang;
+  d["ntfy"] = s.ntfy_topic;
+  d["widget"] = s.widget;
 }
 
 static void from_json(Settings &s, JsonDocument &d) {
@@ -55,6 +59,8 @@ static void from_json(Settings &s, JsonDocument &d) {
   s.printer_name = d["pname"] | "";
   s.brightness = d["bright"] | CFG_DEFAULT_BRIGHTNESS;
   s.lang = d["lang"] | "";
+  s.ntfy_topic = d["ntfy"] | "";
+  s.widget = d["widget"] | false;
 }
 
 // Legge una copia: true se intera e con CRC giusto
@@ -120,6 +126,36 @@ static bool read_legacy(Preferences &p, Settings &s) {
   return true;
 }
 
+// Canale ntfy.sh del widget: "iris-" + 20 caratteri [a-z0-9] (~103 bit). Chi lo conosce legge
+// lo stato, per questo è lungo e casuale. Il generatore hardware ha rumore vero solo con la radio
+// accesa: qui (prima del Wi-Fi) si accende per un attimo la sorgente usata dal bootloader.
+static bool topic_ok(const String &t) {
+  if (t.length() != 25 || !t.startsWith("iris-")) return false;
+  for (size_t i = 5; i < t.length(); i++)
+    if (!islower((unsigned char)t[i]) && !isdigit((unsigned char)t[i])) return false;
+  return true;
+}
+
+static String new_topic() {
+  static const char AL[] = "abcdefghijklmnopqrstuvwxyz0123456789";
+  bootloader_random_enable();
+  String t = "iris-";
+  while (t.length() < 25) {
+    uint32_t v = esp_random() & 0xFF;
+    if (v < 252) t += AL[v % 36];   // 252 = 7 x 36: nessun carattere più probabile degli altri
+  }
+  bootloader_random_disable();
+  return t;
+}
+
+// Primo avvio o dopo un ripristino (configurazione cancellata): crea il canale e lo salva
+static void ensure_topic() {
+  if (topic_ok(s_cfg.ntfy_topic)) return;
+  s_cfg.ntfy_topic = new_topic();
+  Serial.println("[config] nuovo canale del widget");
+  settings_save();
+}
+
 void settings_load() {
   s_cfg = Settings();
   s_slot = nullptr;
@@ -158,6 +194,7 @@ void settings_load() {
     uint8_t bright = s_cfg.brightness;
     settings_reset();
     s_cfg.brightness = bright ? bright : CFG_DEFAULT_BRIGHTNESS;
+    ensure_topic();
     return;
   }
   if (hl) {   // converte il formato vecchio una volta sola
@@ -165,6 +202,7 @@ void settings_load() {
     settings_save();
   }
   if (s_cfg.brightness < 13) s_cfg.brightness = CFG_DEFAULT_BRIGHTNESS;   // schermo mai al buio
+  ensure_topic();
 }
 
 void settings_save() {
@@ -210,6 +248,12 @@ void settings_save() {
 
 void settings_save_brightness(uint8_t b) {
   s_cfg.brightness = b;
+  settings_save();
+}
+
+void settings_save_widget(bool on) {
+  if (s_cfg.widget == on) return;
+  s_cfg.widget = on;
   settings_save();
 }
 

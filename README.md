@@ -13,6 +13,9 @@ rimasti su ogni bobina. In **italiano o inglese**.
 - **Lingua:** *Impostazioni → Lingua*, vale subito senza riavvio. Tutte le scritte sono in
   [`iris/i18n_strings.h`](iris/i18n_strings.h).
 - **Aggiornamenti:** *Impostazioni → Aggiorna* scarica l'ultima [release](https://github.com/menorc94/iris-firmware/releases).
+- **Widget iPhone** (facoltativo, spento di default): *Impostazioni → Info → Widget* o
+  <http://iris.local>. Iris manda bobine, stampa e temperatura della stanza a un canale casuale di
+  [ntfy.sh](https://ntfy.sh), senza account e senza dati privati.
 - Guida completa (in italiano): [LEGGIMI.md](LEGGIMI.md).
 
 ---
@@ -32,6 +35,9 @@ track of the grams left on each spool. In **English or Italian**.
   [`iris/i18n_strings.h`](iris/i18n_strings.h).
 - **Updates:** *Settings → Update* downloads the latest
   [release](https://github.com/menorc94/iris-firmware/releases).
+- **iPhone widget** (optional, off by default): *Settings → Info → Widget* or <http://iris.local>.
+  Iris sends spools, print and room temperature to a random [ntfy.sh](https://ntfy.sh) channel,
+  with no account and no private data.
 - Full guide (Italian): [LEGGIMI.md](LEGGIMI.md).
 
 Build: Arduino core esp32 4.0.0, LVGL 9.6.0, ArduinoJson 7, PubSubClient · Font: Nunito (SIL OFL).

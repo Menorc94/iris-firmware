@@ -1,0 +1,254 @@
+// Widget iPhone: Iris manda il suo stato a https://ntfy.sh/<canale> (POST, JSON compatto < 2 KB).
+// Il widget sul telefono (es. Scriptable) legge l'ultimo messaggio del canale.
+//
+// Quando: subito dopo l'accensione della funzione; 3 s dopo che una stampa inizia, finisce o
+// cambia la bobina; ogni 5 minuti durante una stampa o se qualcosa è cambiato, altrimenti ogni
+// 10 minuti. ntfy.sh gratuito accetta 250 messaggi al giorno: uno ogni 5 minuti fisso sarebbero
+// 288, così invece una giornata senza stampe ne usa circa 150. Se l'invio non riesce si riprova al giro successivo.
+//
+// Niente dati privati: solo versione, ora, bobine, stampa e sensore. Mai account, password,
+// token, numero di serie, nome della rete o indirizzi IP.
+//
+// Gira in un task suo (core 0, priorità bassa): l'interfaccia (core 1) e il task di rete non
+// aspettano mai ntfy.sh. Timeout brevi (connessione 5 s, TLS 8 s, risposta 6 s).
+#include "widget.h"
+#include "config.h"
+#include "model.h"
+#include "ota.h"
+#include "settings.h"
+#include "net.h"
+#include <ArduinoJson.h>
+#include <HTTPClient.h>
+#include <NetworkClientSecure.h>
+#include <WiFi.h>
+#include <time.h>
+
+#define W_PERIOD_MS     (5 * 60000UL)    // giro normale
+#define W_IDLE_MS       (10 * 60000UL)   // senza stampe e senza cambiamenti
+#define W_DEBOUNCE_MS   3000UL           // dopo un evento (più cambiamenti insieme = un invio)
+#define W_MIN_GAP_MS    10000UL          // mai più di un invio ogni 10 s
+#define W_429_MS        (10 * 60000UL)   // "troppi messaggi" senza Retry-After
+
+static volatile bool s_force = false;
+static volatile uint32_t s_last_ok = 0;
+static volatile int s_last_code = 0;
+
+void widget_send_now() { s_force = true; }
+
+void widget_set_enabled(bool on) {
+  settings_save_widget(on);
+  Serial.printf("[widget] %s\n", on ? "acceso" : "spento");
+  if (on) widget_send_now();
+}
+
+WidgetStatus widget_status() {
+  WidgetStatus st;
+  st.enabled = settings().widget;
+  st.last_ok = s_last_ok;
+  st.last_code = s_last_code;
+  return st;
+}
+
+// ------------------------------------------------------------------ contenuto
+static const char *slot_id(int i) {
+  static const char *ID[SLOT_COUNT] = {"A1", "A2", "A3", "A4", "ext"};
+  return i >= 0 && i < SLOT_COUNT ? ID[i] : nullptr;
+}
+
+static const char *state_str(const Model &m) {
+  if (!m.have_printer_data) return "idle";
+  switch (m.print.state) {
+    case PS_PREPARE:
+    case PS_RUNNING: return "printing";
+    case PS_PAUSE: return "paused";
+    case PS_FINISH: return "finished";
+    case PS_FAILED: return "error";
+    default: return "idle";
+  }
+}
+
+static bool relevant(const Model &m, int i) {
+  return (m.ams_present ? i < 4 : i == SLOT_EXT) && m.slot[i].present;
+}
+
+// volatile = false: senza ora e sensore, per capire se è cambiato qualcosa di importante
+static void build(const Model &m, JsonDocument &d, bool with_volatile) {
+  d["v"] = FW_VERSION;
+  if (with_volatile) d["t"] = (uint32_t)time(nullptr);
+  d["ams"] = m.ams_present;
+  int act = model_display_slot();
+  if (act >= 0 && relevant(m, act)) d["active"] = slot_id(act);
+  else d["active"] = nullptr;
+
+  JsonArray sp = d["spools"].to<JsonArray>();
+  for (int i = 0; i < SLOT_COUNT; i++) {
+    if (!relevant(m, i)) continue;
+    const Slot &s = m.slot[i];
+    JsonObject o = sp.add<JsonObject>();
+    o["slot"] = slot_id(i);
+    o["type"] = s.type;
+    char c[8];
+    snprintf(c, sizeof(c), "#%06lX", (unsigned long)(s.color & 0xFFFFFF));
+    o["color"] = c;
+    o["name"] = color_name(s.color);
+    if (s.known) o["grams"] = (int)lroundf(s.grams);
+    else o["grams"] = nullptr;
+  }
+
+  JsonObject p = d["print"].to<JsonObject>();
+  const PrintInfo &pi = m.print;
+  const char *st = state_str(m);
+  p["state"] = st;
+  p["name"] = strcmp(st, "idle") ? pi.file : "";
+  p["pct"] = pi.percent;
+  p["left_min"] = pi.remaining_min;
+  p["layer"] = pi.layer;
+  p["layers"] = pi.total_layers;
+  if (with_volatile) {
+    p["nozzle"] = (int)lroundf(pi.nozzle);
+    p["bed"] = (int)lroundf(pi.bed);
+    if (m.sensor_ok && !isnan(m.temp)) {
+      JsonObject r = d["room"].to<JsonObject>();
+      r["temp"] = roundf(m.temp * 10) / 10.0;
+      if (!isnan(m.hum)) r["hum"] = (int)lroundf(m.hum);
+      else r["hum"] = nullptr;
+    } else {
+      d["room"] = nullptr;
+    }
+  }
+}
+
+// Impronta degli eventi che meritano un invio subito: stato della stampa, file, bobine
+static uint32_t signature(const Model &m) {
+  uint32_t h = 2166136261u;
+  auto mix = [&h](const void *p, size_t n) {
+    for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t *)p)[i]) * 16777619u;
+  };
+  const char *st = state_str(m);
+  mix(st, strlen(st));
+  mix(m.print.file, strlen(m.print.file));
+  int act = model_display_slot();
+  mix(&act, sizeof(act));
+  mix(&m.ams_present, sizeof(m.ams_present));
+  for (int i = 0; i < SLOT_COUNT; i++) {
+    const Slot &s = m.slot[i];
+    mix(&s.present, sizeof(s.present));
+    mix(s.type, strlen(s.type));
+    mix(&s.color, sizeof(s.color));
+    mix(&s.known, sizeof(s.known));
+    mix(&s.initial, sizeof(s.initial));
+  }
+  return h;
+}
+
+// ------------------------------------------------------------------ invio
+// Ritorna il codice HTTP (200 = ok) o un numero negativo se la connessione non riesce.
+static int post(const String &body, uint32_t &retry_after_s) {
+  retry_after_s = 0;
+  NetworkClientSecure client;
+  client.useBuiltinCACertBundle();
+  client.setHandshakeTimeout(8);
+  HTTPClient http;
+  http.setConnectTimeout(5000);
+  http.setTimeout(6000);
+  http.setReuse(false);
+  http.setUserAgent("Iris/" FW_VERSION);
+  String url = "https://ntfy.sh/" + settings().ntfy_topic;
+  if (!http.begin(client, url)) return -100;
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Priority", "1");   // minima: chi segue il canale nell'app ntfy non viene disturbato
+  const char *keep[] = {"Retry-After"};
+  http.collectHeaders(keep, 1);
+  int code = http.POST(body);
+  if (code == 429) retry_after_s = http.header("Retry-After").toInt();
+  http.end();
+  return code;
+}
+
+static void widget_task(void *) {
+  bool have_sig = false, pending = false;
+  uint32_t last_sig = 0, earliest = 0, last_cycle = 0, last_ok_ms = 0;
+  String last_content;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    if (!settings().widget) {   // spento: al prossimo "acceso" si riparte da zero
+      have_sig = pending = false;
+      earliest = millis();
+      last_content = "";
+      s_force = false;
+      continue;
+    }
+    OtaPhase op = ota_status().phase;
+    if (WiFi.status() != WL_CONNECTED || !net_time_synced() || op == OTA_CHECKING || op == OTA_DOWNLOADING || op == OTA_DONE) continue;
+
+    Model m;
+    model_lock();
+    m = model();
+    uint32_t sig = signature(m);
+    model_unlock();
+    uint32_t now = millis();
+    // Attesa mai oltre 1 ora: copre anche un "earliest" vecchio di settimane (millis riparte)
+    if ((int32_t)(earliest - now) > 3600000) earliest = now;
+
+    if (s_force) {
+      s_force = false;
+      pending = true;
+    }
+    if (!have_sig) {
+      have_sig = true;
+      last_sig = sig;
+      pending = true;   // appena acceso (o Wi-Fi tornato dopo l'avvio): primo invio
+    } else if (sig != last_sig) {
+      last_sig = sig;
+      pending = true;
+      if ((int32_t)(earliest - (now + W_DEBOUNCE_MS)) < 0) earliest = now + W_DEBOUNCE_MS;
+    }
+
+    JsonDocument cd;
+    model_lock();
+    build(m, cd, false);
+    model_unlock();
+    String content;
+    serializeJson(cd, content);
+
+    if (!pending && now - last_cycle >= W_PERIOD_MS) {
+      last_cycle = now;
+      bool printing = m.print.state == PS_RUNNING || m.print.state == PS_PREPARE || m.print.state == PS_PAUSE;
+      if (printing || content != last_content || !last_ok_ms || now - last_ok_ms >= W_IDLE_MS) pending = true;
+    }
+    if (!pending || (int32_t)(now - earliest) < 0) continue;
+
+    JsonDocument d;
+    model_lock();
+    build(m, d, true);
+    model_unlock();
+    String body;
+    serializeJson(d, body);
+
+    pending = false;
+    last_cycle = now;   // il prossimo giro è 5 minuti dopo questo invio
+    uint32_t ra = 0;
+    int code = post(body, ra);
+    s_last_code = code;
+    if (code == 200) {
+      last_content = content;
+      last_ok_ms = millis();
+      s_last_ok = (uint32_t)time(nullptr);
+      earliest = millis() + W_MIN_GAP_MS;
+      Serial.printf("[widget] inviato (%u byte)\n", body.length());
+    } else if (code == 429) {
+      last_content = "";
+      earliest = millis() + (ra ? constrain(ra, 60u, 3600u) * 1000UL : W_429_MS);
+      Serial.printf("[widget] ntfy.sh: troppi messaggi, riprovo tra %lu s\n",
+                    (unsigned long)((earliest - millis()) / 1000));
+    } else {
+      last_content = "";   // al prossimo giro si riprova anche se non è cambiato niente
+      earliest = millis() + W_MIN_GAP_MS;
+      Serial.printf("[widget] invio non riuscito (%d), riprovo al prossimo giro\n", code);
+    }
+  }
+}
+
+void widget_start() {
+  xTaskCreatePinnedToCore(widget_task, "widget", 12288, nullptr, 1, nullptr, 0);
+}

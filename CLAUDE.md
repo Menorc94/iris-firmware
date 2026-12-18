@@ -23,6 +23,7 @@ Guida utente completa: `LEGGIMI.md` (cablaggio, configurazione, uso, pubblicazio
 - `settings.cpp`: Wi-Fi/account/stampante in NVS, blob JSON con CRC in due copie (`cfg_a`/`cfg_b`).
 - `model.cpp` stato condiviso e grammi · `archive.cpp` archivio · `bambu_*.cpp` cloud/MQTT ·
   `portal*.cpp` hotspot di configurazione · `webstatus.cpp` pagina http://iris.local ·
+  `widget.cpp` stato a ntfy.sh ·
   `ota.cpp` aggiornamento da GitHub · `safety.cpp` anti-blocco · `sensor.cpp`.
 - Schermate (tileview, si scorre): **orologio**, **stampa** (+ fine stampa a tutto schermo,
   60 s poi orologio), **filamento** (bobina singola o 4 slot AMS), **archivio**, **impostazioni**
@@ -48,6 +49,19 @@ Guida utente completa: `LEGGIMI.md` (cablaggio, configurazione, uso, pubblicazio
 - Testi inglesi più lunghi: controllare sempre con le catture (`lang en` + `demo X` + `shot`)
   che restino dentro il cerchio; se no accorciare la traduzione.
 
+## Widget iPhone (ntfy.sh)
+
+- `widget.cpp`: task suo (core 0, priorità 1), POST HTTPS a `https://ntfy.sh/<canale>`. **Spento di
+  default** (`Settings.widget`); si accende da Info → riga Widget o da iris.local (`POST /api/widget`).
+- Canale `Settings.ntfy_topic` = `iris-` + 20 caratteri casuali, creato in `settings_load()` se manca
+  (primo avvio, aggiornamento da versioni vecchie, dopo un ripristino).
+- Tempi: evento (stampa, bobina) dopo 3 s; 5 min in stampa o se è cambiato qualcosa; 10 min a riposo.
+  Non scendere a 5 min fissi: sono 288 al giorno e ntfy.sh gratuito ne accetta **250**.
+- JSON < 2 KB, formato descritto in `LEGGIMI.md`: il widget sul telefono dipende dai nomi dei campi,
+  non cambiarli. **Mai** dati privati (account, seriale, SSID, IP). Il canale è un segreto
+  dell'utente: non scriverlo nel repository.
+- Non deve mai bloccare interfaccia o rete: timeout brevi, nessun invio durante l'OTA.
+
 ## Compilare e caricare
 
 ```powershell
@@ -59,7 +73,7 @@ Guida utente completa: `LEGGIMI.md` (cablaggio, configurazione, uso, pubblicazio
 (partizioni con **due slot OTA app0/app1**: non cambiarle, servono all'aggiornamento).
 
 Verifica senza toccare lo schermo, via seriale 115200 (aprire la porta NON resetta la scheda):
-`demo <clock|print|printw|end|spool|ams|archive|confirm|new|list|info|ask|lang|settings|off>`, `shot`
+`demo <clock|print|printw|end|spool|ams|archive|confirm|new|list|info|widget|ask|lang|settings|off>`, `shot`
 (→ `tools\screenshot.ps1 -Port COM3 -Demo X -Out f.png`), `sim` (stampa simulata, rimette i
 grammi), `tile?`, `setg <slot> <grammi>`, `lang it|en` (cambia e salva la lingua). Per riavviare: impulso su RTS.
 
@@ -103,7 +117,7 @@ Iris confronta il tag di `releases/latest` con FW_VERSION; se più nuovo scarica
 - **Ripristino di emergenza**: dito sullo schermo 5 s all'accensione → "Ripristino…".
 - **Ripristino di fabbrica**: Impostazioni → Info → tenere premuto 3 s (anello) → "Vuoi davvero
   ripristinare Iris?" No (grande) / Sì (piccolo), annullo automatico dopo 10 s. Cancella
-  Wi-Fi/account/stampante, grammi e archivio restano.
+  Wi-Fi/account/stampante (e canale del widget, che torna spento), grammi e archivio restano.
 - **Salvataggio sicuro** della configurazione e controllo di validità all'avvio
   (rovinata/incompleta → configurazione dal telefono). Timeout su Wi-Fi (40 s), TLS (20 s),
   MQTT (15 s), HTTP; il sensore assente non blocca (mostra `--`).

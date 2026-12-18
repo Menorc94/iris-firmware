@@ -5,3 +5,4 @@ void net_start();
 // Richieste dall'interfaccia (thread-safe)
 void net_request_portal(bool on);
 void net_request_reset();     // cancella la configurazione e riavvia
+bool net_time_synced();       // ora vera (NTP) ricevuta

@@ -115,7 +115,7 @@ Si passa da una schermata all'altra **scorrendo col dito** a destra e a sinistra
 | **Stampa** | Compare da sola quando parte una stampa: nome file, percentuale, tempo rimasto, strato, temperature di ugello e piatto, blocco a strati del colore del filamento. |
 | **Filamento** | **Senza AMS**: la bobina vista dall'alto con i grammi al centro. **Con AMS**: le 4 bobine A1-A4, quella in uso ha il bordo bianco e la freccetta, i grammi sono rossi sotto i 200 g. Cambia da sola se l'AMS viene collegato o tolto. |
 | **Archivio** | Le bobine tolte con i grammi rimasti. Tocca una voce per eliminarla. |
-| **Impostazioni** | Stato di Wi-Fi, stampante, cloud e sensore, luminosità, **Lingua** (Italiano / English, vale subito senza riavvio), *Aggiorna* e *Info* (versione, iris.local, rete Wi-Fi, IP e in fondo *Ripristino di fabbrica*). Tocca *Wi-Fi* per i dettagli e per *Configura* dal telefono. |
+| **Impostazioni** | Stato di Wi-Fi, stampante, cloud e sensore, luminosità, **Lingua** (Italiano / English, vale subito senza riavvio), *Aggiorna* e *Info* (versione, iris.local, rete Wi-Fi, IP, canale del widget e in fondo *Ripristino di fabbrica*). Tocca *Wi-Fi* per i dettagli e per *Configura* dal telefono. |
 
 **Bobina nuova.** Tipo e colore li legge dalla stampante: quelli che imposti nell'app o sulla
 stampante per la bobina esterna o per lo slot AMS. Quando cambiano, lo schermo chiede
@@ -157,7 +157,7 @@ nulla. Se il Wi-Fi salvato non risponde per 40 secondi, l'hotspot si apre da sol
 3 secondi (l'anello si riempie), poi conferma con **Sì** a *"Vuoi davvero ripristinare Iris?"*.
 Se non tocchi niente per 10 secondi si annulla da solo. Cancella Wi-Fi, account e stampante
 e riporta la lingua alla scelta iniziale (italiano, finché non la scegli di nuovo nella pagina
-di configurazione); grammi e archivio restano.
+di configurazione); il widget iPhone torna spento, con un canale nuovo. Grammi e archivio restano.
 
 **A prova di blocco.**
 - *Ripristino di emergenza:* accendi lo schermo tenendo il dito appoggiato; dopo 5 secondi
@@ -169,6 +169,50 @@ di configurazione); grammi e archivio restano.
 - La configurazione è salvata in due copie: la nuova viene scritta prima di cancellare la
   vecchia, quindi staccare la corrente durante un salvataggio non rovina niente.
 - Wi-Fi, cloud e sensore hanno tutti un tempo massimo: senza sensore l'orologio mostra `--`.
+
+---
+
+## Widget iPhone (ntfy.sh)
+
+Iris può mandare il suo stato a **ntfy.sh**, un servizio gratuito che non richiede un account. Un
+widget sul telefono (per esempio con l'app Scriptable) può leggerlo anche fuori casa.
+**Di default è spento**: finché non lo accendi Iris non manda niente.
+
+1. **Accendilo** da *Impostazioni → Info*, toccando la riga **Widget**, oppure dalla scheda
+   *Widget iPhone* di **http://iris.local**.
+2. **Copia il canale**, per esempio `iris-` seguito da 20 caratteri casuali: è scritto nella stessa
+   pagina (da iris.local si seleziona con un tocco).
+3. **Controlla** che arrivi qualcosa:
+   ```
+   curl "https://ntfy.sh/<canale>/json?poll=1&since=latest"
+   ```
+   Il JSON di Iris è nel campo `message` della risposta.
+
+**Quando invia.** Appena lo accendi; pochi secondi dopo che una stampa inizia, finisce o cambia la
+bobina; ogni 5 minuti durante la stampa o se qualcosa è cambiato; ogni 10 minuti a riposo. ntfy.sh
+gratuito accetta 250 messaggi al giorno: se si supera il limite (per esempio stampando 24 ore di
+fila) Iris aspetta e riprova. Se l'invio non riesce riprova al giro successivo, senza bloccare niente.
+
+**Cosa invia** (meno di 2 KB; i valori sono un esempio):
+
+```json
+{"v":"1.2.0","t":1797618055,"ams":false,"active":"ext",
+ "spools":[{"slot":"ext","type":"PLA","color":"#FFFFFF","name":"bianco","grams":742}],
+ "print":{"state":"printing","name":"vaso.3mf","pct":45,"left_min":83,"layer":90,"layers":200,"nozzle":220,"bed":65},
+ "room":{"temp":21.4,"hum":48}}
+```
+
+| Campo | Significato |
+|---|---|
+| `v`, `t` | versione del firmware, ora Unix dell'invio |
+| `ams`, `active` | AMS collegato; slot attivo (`A1`-`A4`, `ext` = bobina esterna, `null` = nessuno) |
+| `spools` | bobine presenti; `grams` è `null` se non li hai ancora impostati |
+| `print.state` | `idle`, `printing`, `paused`, `finished`, `error` |
+| `room` | sensore della stanza, `null` se non c'è |
+
+Non contiene password, account, numeri di serie, nome del Wi-Fi o indirizzi IP. I canali ntfy.sh
+però sono pubblici: **chi conosce il nome del canale può leggere questi dati**, compreso il nome del
+file in stampa, quindi non pubblicarlo. Il *Ripristino di fabbrica* ne crea uno nuovo.
 
 ---
 
@@ -313,6 +357,7 @@ iris\            firmware (sketch Arduino)
   archive.cpp    archivio bobine (memoria permanente NVS)
   sensor.cpp     AHT20 + BMP280
   webstatus.cpp  pagina di stato http://iris.local
+  widget.cpp     stato inviato a ntfy.sh per il widget iPhone (spento di default)
   ota.cpp        aggiornamento dal pulsante Aggiorna (release GitHub)
   safety.cpp     watchdog, contatore avvii, ripristino di emergenza
   ui_*.cpp       schermate LVGL

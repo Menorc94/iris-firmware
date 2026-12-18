@@ -7,6 +7,7 @@
 //   setg S G      -> imposta i grammi dello slot S (4 = esterna)
 //   lang it|en    -> cambia lingua (come il pulsante Lingua; viene salvata)
 //   demo lang     -> pagina di scelta della lingua
+//   demo widget   -> pagina Widget iPhone (Info -> Widget)
 #include "ui_internal.h"
 #include "display.h"
 #include "archive.h"
@@ -170,6 +171,9 @@ static void command(const char *c) {
   } else if (!strcmp(d, "ask")) {
     tile = 4;
     ui_settings_show_ask();
+  } else if (!strcmp(d, "widget")) {
+    tile = 4;
+    ui_settings_show_widget();
   } else if (!strcmp(d, "lang")) {
     tile = 4;
     ui_settings_show_lang();

@@ -105,6 +105,7 @@ void ui_show_tile(int idx);
 int ui_active_tile();
 void ui_settings_show_info();
 void ui_settings_show_ask();
+void ui_settings_show_widget();
 void ui_settings_close_pages();
 void ui_settings_show_lang();
 void ui_setup_relang();                // pagina dei QR ridisegnata nella nuova lingua
